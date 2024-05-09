@@ -11,7 +11,7 @@ export function putSecret(name: string, value: string): Promise<void>;
  * @param name 
  * @param value 
  */
-export function putSecretObject(name: string, value: Record<string, string>): Promise<void>;
+export function putSecretObject(name: string, value: object): Promise<void>;
 
 /**
  * Put a secret file in the secret store
@@ -30,7 +30,7 @@ export function getSecret(name: string): Promise<string>;
  * Get a secret object from the secret store
  * @param name 
  */
-export function getSecretObject(name: string): Promise<Record<string, string>>;
+export function getSecretObject(name: string): Promise<object>;
 
 /**
  * Get a secret file from the secret store
