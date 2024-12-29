@@ -1,6 +1,6 @@
 import { User } from './iam';
 
 /**
- * The currently logged in user. Null if no user is logged in.
+ * The currently logged in user, undefined if no user is logged in.
  */
-export const user: User | null;
+export const user: User | undefined;

@@ -24,6 +24,19 @@ export function deleteObject(key: string): Promise<void>;
  */
 export function listObjects(prefix: string): Promise<Array<string>>;
 
+/**
+ * Create a pre-signed PUT link for an object
+ * @param key path to the object
+ * @param options options for the PUT link
+ */
+export function createPutLink(key: string, options?: PutObjectConfig): Promise<string>;
+
+/**
+ * Create a pre-signed GET link for an object
+ * @param key path to the object
+ */
+export function createGetLink(key: string): Promise<string>;
+
 type PutObjectConfig = {
   overwrite?: boolean = true,
 };

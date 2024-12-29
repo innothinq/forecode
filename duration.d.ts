@@ -2,16 +2,7 @@
  * A duration of time. To be used for function execution timeouts, retention times of data or logs, etc.
  */
 export class Duration {
-  constructor({
-    years,
-    months,
-    days,
-    weeks,
-    hours,
-    minutes,
-    seconds,
-    millis
-  }: {
+  constructor(private durations: {
     years?: number
     months?: number
     days?: number

@@ -3,6 +3,7 @@
 Forecode is a developer first platform not only for writing code. It is a next generation application development platform that is built for the modern web.
 With Forecode you write only the code that matters without any boilerplate. You only focus on UI and your processes, but in a descriptive way.
 Also no worry about the deployment and infrastructure, Forecode will take care of it for you.
+Forecode enables you also to write your software hosting and provider agnostic, so you can switch your provider and infrastructure at any time by decoupling the business logic from the infrastructure and providing a simple and clean API for adapting the infrastructure to several providers.
 
 Visit [forecode.dev](https://forecode.dev) for more information.
 
@@ -62,7 +63,7 @@ We compared and analysed many database management systems (DBMS) and though also
 
 Drawbacks and consquences with this DBMS:
 
-- No support for TypeScript decorator syntax for domain models
+- No native support for TypeScript decorator syntax for domain models (using TypeORM instead)
 - No support for data branching
 
 
@@ -76,4 +77,4 @@ With also a single code base for the frontend and backend, TypeScript is a great
 
 In opposite to GraphQL, REST and oData, keeps HTTP the communication between client and server simple and easy to understand. Also with SvelteKit it is easy to add serverside data fetching to your components as you need, instead of giving fully featured restful APIs.
 
-But for your backend functions, you will have in a future release the option to provide them via GraphQL or gRPC.
+But for your backend functions, you have the option to provide them additionally via GraphQL and in future releases also gRPC.

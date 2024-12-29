@@ -1,4 +1,5 @@
 
+// TODO: Adjust the necessary types for the database client and migrations
 type DatabaseClient = {
   /**
    * Execute a SQL or CQL query.

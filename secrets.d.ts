@@ -1,3 +1,4 @@
+import { Duration } from "./duration";
 
 /**
  * Put a secret in the secret store
@@ -37,3 +38,11 @@ export function getSecretObject(name: string): Promise<object>;
  * @param name 
  */
 export function getSecretFile(name: string): Promise<Buffer>;
+
+/**
+ * Create a rotating secret
+ * @param name
+ * @param rotationPeriod - the period of rotation
+ * @param valueFactory - the function to generate the secret value
+ */
+export function createRotatingSecret<T extends Buffer|string|object>(name: string, rotationPeriod: Duration, valueFactory: (previousSecretValue: T) => Promise<T>): Promise<void>;

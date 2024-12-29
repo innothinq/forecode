@@ -1,5 +1,13 @@
+import { Aspect } from "./aspects";
+
+/**
+ * Function to create an aspect for authentication.
+ * @param checker 
+ */
+export const auth = (checker: ((user: User) => boolean)) => {};
+
 // TODO: think of type safetyness and extensibility
-export type ROLE = "ADMIN" | "USER" | "EDITOR";
+export type ROLE = string;
 
 // TODO: think of type safetyness by register via `permit()`
 export type PERMISSION = string;
