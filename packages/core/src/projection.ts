@@ -18,7 +18,7 @@ export function defineProjection(projection: Projection): Projection {
 
 const checkpoints = defineCollection<{ projection: string; position: number }>({
   name: "fc_checkpoint",
-  key: (c) => ({ pk: c.projection }),
+  key: "projection",
 });
 
 /** Follows the log and applies each projection from its own checkpoint. */
@@ -41,13 +41,13 @@ export class Projector {
     const projection = this.projections.find((p) => p.name === name);
     if (!projection) throw new Error(`no projection ${name}`);
     await projection.reset?.(this.store);
-    await this.store.collection(checkpoints).delete({ pk: name });
+    await this.store.collection(checkpoints).delete({ projection: name });
     return this.run(projection);
   }
 
   private async run(projection: Projection): Promise<number> {
     const cps = this.store.collection(checkpoints);
-    let position = (await cps.get({ pk: projection.name }))?.value.position ?? 0;
+    let position = (await cps.get({ projection: projection.name }))?.value.position ?? 0;
     let handled = 0;
     for (;;) {
       const events = await this.log.readAll({ after: position, limit: this.batch });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConcurrencyError, defineCollection, type EventLog, type ObjectStorage, type Store } from "@forecode/core";
+import { ConcurrencyError, defineCollection, type EventLog, type FindOptions, type ObjectStorage, type Range, type Store } from "@forecode/core";
 
 type Factory<T> = () => Promise<{ subject: T; close?: () => Promise<void> }>;
 
@@ -17,12 +17,14 @@ interface Verse {
   verse: number;
   text: string;
   juz?: string;
+  revealedAt?: number;
 }
 
 const verses = defineCollection<Verse>({
   name: "verses",
-  key: (v) => ({ pk: `sura#${v.sura}`, sk: String(v.verse).padStart(3, "0") }),
-  indexes: { byJuz: (v) => (v.juz ? { pk: v.juz, sk: `${v.sura}:${v.verse}` } : undefined) },
+  key: ["sura", "verse"],
+  indexes: { juz: {}, text: { order: "revealedAt" } },
+  types: { sura: "number", verse: "number", revealedAt: "number" },
 });
 
 const verse = (sura: number, n: number, juz?: string): Verse => ({ sura, verse: n, text: `${sura}:${n}`, juz });
@@ -33,10 +35,10 @@ export function storeSuite(name: string, factory: Factory<Store>) {
     it("puts and gets with versions", () =>
       using(factory, async (store) => {
         const c = store.collection(verses);
-        expect(await c.get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+        expect(await c.get({ sura: 1, verse: 1 })).toBeUndefined();
         expect(await c.put(verse(1, 1))).toBe(1);
         expect(await c.put({ ...verse(1, 1), text: "changed" })).toBe(2);
-        expect(await c.get({ pk: "sura#1", sk: "001" })).toEqual({ value: { ...verse(1, 1), text: "changed" }, version: 2 });
+        expect(await c.get({ sura: 1, verse: 1 })).toEqual({ value: { ...verse(1, 1), text: "changed" }, version: 2 });
       }));
 
     it("refuses a put with a stale or unexpected version", () =>
@@ -48,35 +50,50 @@ export function storeSuite(name: string, factory: Factory<Store>) {
         await expect(c.put(verse(1, 1), { expectedVersion: 1 })).rejects.toBeInstanceOf(ConcurrencyError);
       }));
 
+    it("lets only one of two concurrent first puts win", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        const results = await Promise.allSettled([c.put(verse(9, 1), { expectedVersion: 0 }), c.put(verse(9, 1), { expectedVersion: 0 })]);
+        expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+        expect((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(ConcurrencyError);
+      }));
+
     it("deletes, with an optional expected version", () =>
       using(factory, async (store) => {
         const c = store.collection(verses);
         await c.put(verse(1, 1));
-        await expect(c.delete({ pk: "sura#1", sk: "001" }, { expectedVersion: 2 })).rejects.toBeInstanceOf(ConcurrencyError);
-        await c.delete({ pk: "sura#1", sk: "001" }, { expectedVersion: 1 });
-        expect(await c.get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+        await expect(c.delete({ sura: 1, verse: 1 }, { expectedVersion: 2 })).rejects.toBeInstanceOf(ConcurrencyError);
+        await c.delete({ sura: 1, verse: 1 }, { expectedVersion: 1 });
+        expect(await c.get({ sura: 1, verse: 1 })).toBeUndefined();
       }));
 
     it("keeps collections apart", () =>
       using(factory, async (store) => {
-        const other = defineCollection<Verse>({ name: "other", key: verses.key });
+        const other = defineCollection<Verse>({ name: "other", key: ["sura", "verse"], types: verses.types });
         await store.collection(verses).put(verse(1, 1));
-        expect(await store.collection(other).get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+        expect(await store.collection(other).get({ sura: 1, verse: 1 })).toBeUndefined();
       }));
 
-    it("queries a partition by sort conditions, in order both ways", () =>
+    it("refuses an item whose fields do not have their declared types", () =>
       using(factory, async (store) => {
         const c = store.collection(verses);
-        for (const n of [3, 1, 7, 2, 5]) await c.put(verse(2, n));
+        await expect(c.put({ ...verse(1, 1), verse: "1" as never })).rejects.toThrow(/declare types/);
+        await expect(c.put({ text: "no key" } as never)).rejects.toThrow(/key field/);
+      }));
+
+    it("finds the items of the first key field, ordered by the second, both ways and in ranges", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        for (const n of [3, 1, 7, 2, 5, 10]) await c.put(verse(2, n));
         await c.put(verse(3, 1));
-        const sks = async (q: Parameters<typeof c.query>[0]) => (await c.query(q)).items.map((i) => i.value.verse);
-        expect(await sks({ pk: "sura#2" })).toEqual([1, 2, 3, 5, 7]);
-        expect(await sks({ pk: "sura#2", order: "desc" })).toEqual([7, 5, 3, 2, 1]);
-        expect(await sks({ pk: "sura#2", sk: { between: ["002", "005"] } })).toEqual([2, 3, 5]);
-        expect(await sks({ pk: "sura#2", sk: { gt: "003" } })).toEqual([5, 7]);
-        expect(await sks({ pk: "sura#2", sk: { lte: "002" } })).toEqual([1, 2]);
-        expect(await sks({ pk: "sura#2", sk: { beginsWith: "00" } })).toEqual([1, 2, 3, 5, 7]);
-        expect(await sks({ pk: "sura#2", sk: { equals: "007" } })).toEqual([7]);
+        const ns = async (range?: Range, order?: "asc" | "desc") => (await c.find({ sura: 2 }, { range, order })).items.map((i) => i.value.verse);
+        // Numbers order by value (10 after 7), not as text.
+        expect(await ns()).toEqual([1, 2, 3, 5, 7, 10]);
+        expect(await ns(undefined, "desc")).toEqual([10, 7, 5, 3, 2, 1]);
+        expect(await ns({ between: [2, 5] })).toEqual([2, 3, 5]);
+        expect(await ns({ gt: 3 })).toEqual([5, 7, 10]);
+        expect(await ns({ lte: 2 })).toEqual([1, 2]);
+        expect(await ns({ equals: 7 })).toEqual([7]);
       }));
 
     it("pages with a cursor until the end", () =>
@@ -87,7 +104,7 @@ export function storeSuite(name: string, factory: Factory<Store>) {
           const seen: number[] = [];
           let after: string | undefined;
           do {
-            const page = await c.query({ pk: "sura#4", limit: 3, after, order });
+            const page = await c.find({ sura: 4 }, { limit: 3, after, order });
             seen.push(...page.items.map((i) => i.value.verse));
             after = page.next;
           } while (after);
@@ -95,20 +112,51 @@ export function storeSuite(name: string, factory: Factory<Store>) {
         }
       }));
 
-    it("queries a secondary index, which follows updates and leaves out items without a key", () =>
+    it("finds by an indexed field, which follows updates and leaves out items without it", () =>
       using(factory, async (store) => {
         const c = store.collection(verses);
         await c.put(verse(2, 1, "juz-1"));
         await c.put(verse(1, 7, "juz-1"));
         await c.put(verse(2, 142, "juz-2"));
         await c.put(verse(2, 2));
-        const juz = async (pk: string) => (await c.query({ index: "byJuz", pk })).items.map((i) => i.value.text);
+        const juz = async (j: string) => (await c.find({ juz: j })).items.map((i) => i.value.text);
         expect(await juz("juz-1")).toEqual(["1:7", "2:1"]);
         await c.put(verse(2, 1, "juz-2"));
         expect(await juz("juz-1")).toEqual(["1:7"]);
         expect(await juz("juz-2")).toEqual(["2:1", "2:142"]);
-        await c.delete({ pk: "sura#1", sk: "007" });
+        await c.delete({ sura: 1, verse: 7 });
         expect(await juz("juz-1")).toEqual([]);
+      }));
+
+    it("orders an index by its order field, pages it, and leaves out items without the order", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        const at = (sura: number, n: number, revealedAt?: number) => c.put({ ...verse(sura, n), text: "same", revealedAt });
+        await at(1, 1, 30);
+        await at(2, 1, 10);
+        await at(3, 1, 20);
+        await at(4, 1, 20);
+        await at(5, 1);
+        const suras = async (options: FindOptions) => {
+          const seen: number[] = [];
+          let after: string | undefined;
+          do {
+            const page = await c.find({ text: "same" }, { ...options, limit: 2, after });
+            seen.push(...page.items.map((i) => i.value.sura));
+            after = page.next;
+          } while (after);
+          return seen;
+        };
+        expect(await suras({})).toEqual([2, 3, 4, 1]);
+        expect(await suras({ order: "desc" })).toEqual([1, 4, 3, 2]);
+        expect(await suras({ range: { gte: 20 } })).toEqual([3, 4, 1]);
+      }));
+
+    it("finds only by declared fields", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        await expect(c.find({ verse: 1 })).rejects.toThrow(/not indexed/);
+        await expect(c.find({ juz: "juz-1", sura: 1 })).rejects.toThrow(/exactly one field/);
       }));
   });
 }

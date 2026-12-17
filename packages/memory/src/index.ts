@@ -1,29 +1,30 @@
 import {
   ConcurrencyError,
   actorOf,
+  checkItem,
   checkSecretName,
-  compareCursor,
+  compareRows,
   decodeCursor,
   encodeCursor,
-  matchesSort,
+  inRange,
+  keyOf,
+  planFind,
   randomIds,
-  sortKey,
   streamName,
   systemClock,
   type AppendOptions,
   type Clock,
   type Collection,
   type CollectionDef,
-  type Cursor,
   type EventBus,
   type EventLog,
-  type Key,
+  type FindOptions,
   type Mail,
   type NewEvent,
   type ObjectStorage,
   type Page,
   type Ports,
-  type Query,
+  type Scalar,
   type Secrets,
   type Store,
   type StoredEvent,
@@ -35,14 +36,9 @@ import {
 /* ---------- Store ---------- */
 
 interface Row {
-  key: Required<Key>;
   value: unknown;
   version: number;
-  indexes: Record<string, Required<Key>>;
 }
-
-const id = (key: Key) => `${key.pk}\u0000${sortKey(key)}`;
-const full = (key: Key): Required<Key> => ({ pk: key.pk, sk: sortKey(key) });
 
 export class MemoryStore implements Store {
   private readonly tables = new Map<string, Map<string, Row>>();
@@ -50,60 +46,59 @@ export class MemoryStore implements Store {
   collection<T>(def: CollectionDef<T>): Collection<T> {
     let table = this.tables.get(def.name);
     if (!table) this.tables.set(def.name, (table = new Map()));
-    return new MemoryCollection(def, table);
+    return new MemoryCollection(def as CollectionDef<unknown>, table) as Collection<T>;
   }
 }
 
-class MemoryCollection<T> implements Collection<T> {
+class MemoryCollection implements Collection<unknown> {
   constructor(
-    private readonly def: CollectionDef<T>,
+    private readonly def: CollectionDef<unknown>,
     private readonly table: Map<string, Row>,
   ) {}
 
-  async get(key: Key): Promise<Versioned<T> | undefined> {
-    const row = this.table.get(id(key));
-    return row && { value: structuredClone(row.value) as T, version: row.version };
+  private id = (key: unknown) => JSON.stringify(keyOf(this.def, key));
+
+  async get(key: unknown): Promise<Versioned<unknown> | undefined> {
+    const row = this.table.get(this.id(key));
+    return row && { value: structuredClone(row.value), version: row.version };
   }
 
-  async put(item: T, options: WriteOptions = {}): Promise<number> {
-    const key = full(this.def.key(item));
-    const current = this.table.get(id(key))?.version ?? 0;
+  async put(item: unknown, options: WriteOptions = {}): Promise<number> {
+    checkItem(this.def, item);
+    const current = this.table.get(this.id(item))?.version ?? 0;
     check(this.def.name, options, current);
-    const indexes: Record<string, Required<Key>> = {};
-    for (const [name, fn] of Object.entries(this.def.indexes)) {
-      const k = fn(item);
-      if (k) indexes[name] = full(k);
-    }
-    this.table.set(id(key), { key, value: structuredClone(item), version: current + 1, indexes });
+    this.table.set(this.id(item), { value: structuredClone(item), version: current + 1 });
     return current + 1;
   }
 
-  async delete(key: Key, options: WriteOptions = {}): Promise<void> {
-    const current = this.table.get(id(key))?.version ?? 0;
+  async delete(key: unknown, options: WriteOptions = {}): Promise<void> {
+    const current = this.table.get(this.id(key))?.version ?? 0;
     check(this.def.name, options, current);
-    this.table.delete(id(key));
+    this.table.delete(this.id(key));
   }
 
-  async query(query: Query): Promise<Page<T>> {
-    if (query.index && !(query.index in this.def.indexes)) throw new Error(`${this.def.name}: no index ${query.index}`);
-    const position = (row: Row): Cursor | undefined => {
-      const k = query.index ? row.indexes[query.index] : row.key;
-      if (!k || k.pk !== query.pk || !matchesSort(k.sk, query.sk)) return undefined;
-      return [k.sk, row.key.pk, row.key.sk];
-    };
-    const desc = query.order === "desc";
+  async find(where: unknown, options: FindOptions = {}): Promise<Page<unknown>> {
+    const plan = planFind(this.def, where, options.range);
+    const desc = options.order === "desc";
+    const at = (value: unknown) => plan.position.map((f) => (value as Record<string, Scalar>)[f]!);
     let rows = [...this.table.values()]
-      .map((row) => ({ row, at: position(row) }))
-      .filter((r): r is { row: Row; at: Cursor } => r.at !== undefined)
-      .sort((a, b) => compareCursor(a.at, b.at) * (desc ? -1 : 1));
-    if (query.after) {
-      const after = decodeCursor(query.after);
-      rows = rows.filter((r) => compareCursor(r.at, after) * (desc ? -1 : 1) > 0);
+      .filter(({ value }) => {
+        const v = value as Record<string, Scalar | undefined>;
+        if (v[plan.field] !== plan.value) return false;
+        if (!plan.order) return true;
+        const o = v[plan.order];
+        return o !== undefined && o !== null && inRange(o, options.range);
+      })
+      .map((row) => ({ row, at: at(row.value) }))
+      .sort((a, b) => compareRows(a.at, b.at) * (desc ? -1 : 1));
+    if (options.after) {
+      const after = decodeCursor(options.after, plan.position.length);
+      rows = rows.filter((r) => compareRows(r.at, after) * (desc ? -1 : 1) > 0);
     }
-    const limit = query.limit ?? 100;
+    const limit = options.limit ?? 100;
     const page = rows.slice(0, limit);
     return {
-      items: page.map((r) => ({ value: structuredClone(r.row.value) as T, version: r.row.version })),
+      items: page.map((r) => ({ value: structuredClone(r.row.value), version: r.row.version })),
       next: rows.length > limit ? encodeCursor(page[page.length - 1]!.at) : undefined,
     };
   }

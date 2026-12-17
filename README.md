@@ -16,9 +16,10 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 
 - **Ports, not globals.** A service is composed with the ports it needs (`readings(ports)`); it imports
   no database client, no `user`, no environment.
-- **Data by access pattern.** Collections are declared with their partition key, sort key and
-  secondary indexes, as DynamoDB is modelled. PostgreSQL implements the same contract. A query without
-  a key needs a read model, denormalised for it.
+- **Data by fields.** A collection declares its key field and the fields it is found by. PostgreSQL
+  makes it a table with a column and an index per field (plain SQL to read), DynamoDB a table with a
+  global secondary index per field. Anything else (full text, several filters) is search, a port of
+  its own (OpenSearch in the cluster, an index in a shared AOSS collection on AWS).
 - **Event log first.** Every change is an event, appended and never changed. Read models are
   projections; history is read from the log; integration events go out from it.
 - **Same tests everywhere.** Every port has a conformance suite every adapter must pass. Use cases are
@@ -49,7 +50,7 @@ A service uses the ports and the data API of `core`; **the technology is always 
 
 | Package | Contents |
 | --- | --- |
-| `@forecode/core` | ports, data by access pattern, event log, aggregates, projections, `defineService` |
+| `@forecode/core` | ports, data by fields, event log, aggregates, projections, `defineService` |
 | `@forecode/runtime` | picks the adapter: `FORECODE_ADAPTER=memory|local|kubernetes|<name>` |
 | `@forecode/conformance` | the contract of every port as a test suite |
 | `@forecode/api` | a service's API as named functions: HTTP routes, MCP tools, a typed client (the SDK) |

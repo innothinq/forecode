@@ -22,8 +22,9 @@ export interface ReadingView extends Reading {
 
 export const readingViews = defineCollection<ReadingView>({
   name: "reading_view",
-  key: (r) => ({ pk: `reading#${r.id}` }),
-  indexes: { byOwner: (r) => ({ pk: `owner#${r.owner}`, sk: r.createdAt }) },
+  key: "id",
+  indexes: { owner: { order: "createdAt" } },
+  types: { version: "number" },
 });
 
 export const readingProjection = defineProjection({
@@ -33,7 +34,7 @@ export const readingProjection = defineProjection({
       type,
       async (event: StoredEvent, store) => {
         const views = store.collection(readingViews);
-        const before = (await views.get({ pk: `reading#${event.stream.id}` }))?.value;
+        const before = (await views.get({ id: event.stream.id }))?.value;
         // Projections are idempotent: an event already applied changes nothing.
         if (before && before.version >= event.version) return;
         const state = readingModel.evolve(before, event as never)!;
@@ -76,12 +77,12 @@ export function readings(ports: Ports) {
     removePassage: (id: string, address: string, actor: Actor) => run(id, actor, (s) => decide.remove(s, address)),
 
     async get(id: string): Promise<ReadingView> {
-      const view = await ports.store.collection(readingViews).get({ pk: `reading#${id}` });
+      const view = await ports.store.collection(readingViews).get({ id });
       if (!view) throw new NotFoundError("Diese Lesung gibt es nicht.");
       return view.value;
     },
     async mine(actor: Actor): Promise<ReadingView[]> {
-      const page = await ports.store.collection(readingViews).query({ index: "byOwner", pk: `owner#${actor.id}`, order: "desc" });
+      const page = await ports.store.collection(readingViews).find({ owner: actor.id }, { order: "desc" });
       return page.items.map((i) => i.value);
     },
     /** Every version of the reading, with who changed it and whether a person or an AI. */

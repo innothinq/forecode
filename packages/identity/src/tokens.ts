@@ -25,8 +25,8 @@ interface StoredToken extends TokenInfo {
 
 const tokens = defineCollection<StoredToken>({
   name: "identity_token",
-  key: (t) => ({ pk: `token#${t.id}` }),
-  indexes: { byPerson: (t) => ({ pk: `person#${t.personId}`, sk: t.createdAt }) },
+  key: "id",
+  indexes: { personId: { order: "createdAt" } },
 });
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
@@ -66,11 +66,11 @@ export function identityTokens(ports: Ports, config: IdentityConfig, people: Peo
     },
 
     async mine(actor: Actor): Promise<TokenInfo[]> {
-      return (await store.query({ index: "byPerson", pk: `person#${actor.id}`, order: "desc" })).items.map((i) => info(i.value));
+      return (await store.find({ personId: actor.id }, { order: "desc" })).items.map((i) => info(i.value));
     },
 
     async revoke(actor: Actor, id: string, asAdmin = false): Promise<void> {
-      const found = await store.get({ pk: `token#${id}` });
+      const found = await store.get({ id });
       if (!found) throw new NotFoundError("Dieses Token gibt es nicht.");
       if (found.value.personId !== actor.id && !asAdmin) throw new ForbiddenError("Nur das eigene Token kann widerrufen werden.");
       if (found.value.revokedAt) return;
@@ -83,7 +83,7 @@ export function identityTokens(ports: Ports, config: IdentityConfig, people: Peo
     async introspect(token: string, app: string): Promise<Caller | undefined> {
       const match = new RegExp(`^${prefix}_([A-Za-z0-9_-]{12})_([A-Za-z0-9_-]{43})$`).exec(token);
       if (!match) return undefined;
-      const found = (await store.get({ pk: `token#${match[1]}` }))?.value;
+      const found = (await store.get({ id: match[1] }))?.value;
       if (!found || !timingSafeEqual(Buffer.from(found.hash, "hex"), sha(match[2]!))) return undefined;
       if (found.app !== app || found.revokedAt || found.expiresAt <= now()) return undefined;
       const person = await people.byId(found.personId);

@@ -1,20 +1,25 @@
 import {
   ConcurrencyError,
   actorOf,
+  checkItem,
+  columnName,
+  columnsOf,
   decodeCursor,
   encodeCursor,
-  sortKey,
+  keyOf,
+  planFind,
   streamName,
   type AppendOptions,
   type Collection,
   type CollectionDef,
-  type Cursor,
+  type Column,
   type EventLog,
-  type Key,
+  type FieldType,
+  type FindOptions,
   type NewEvent,
   type Page,
-  type Query,
-  type SortCondition,
+  type Range,
+  type Scalar,
   type Store,
   type StoredEvent,
   type StreamRef,
@@ -24,7 +29,10 @@ import {
 
 /** The database of the Kubernetes target: PostgreSQL (CloudNativePG); locally the same SQL on PGlite. */
 
-/** The few things the adapter needs from a PostgreSQL driver. */
+/**
+ * The few things the adapter needs from a PostgreSQL driver. JSON goes in as text (`$1::text::jsonb`):
+ * postgres.js would encode a string sent as jsonb a second time.
+ */
 export interface SqlClient {
   query<R = Record<string, unknown>>(text: string, params?: unknown[]): Promise<R[]>;
   transaction<T>(fn: (tx: SqlClient) => Promise<T>): Promise<T>;
@@ -65,28 +73,8 @@ export function fromPostgresJs(sql: PostgresJsLike, inTx = false): SqlClient {
   };
 }
 
-/** Creates the tables once; safe to run on every start. */
+/** Creates the event log once; safe to run on every start. A collection creates its table on first use. */
 export async function migrate(sql: SqlClient): Promise<void> {
-  await sql.query(`
-    create table if not exists fc_item (
-      collection text collate "C" not null,
-      pk text collate "C" not null,
-      sk text collate "C" not null,
-      value jsonb not null,
-      version integer not null,
-      primary key (collection, pk, sk)
-    )`);
-  await sql.query(`
-    create table if not exists fc_index (
-      collection text collate "C" not null,
-      index_name text collate "C" not null,
-      ipk text collate "C" not null,
-      isk text collate "C" not null,
-      pk text collate "C" not null,
-      sk text collate "C" not null,
-      primary key (collection, index_name, ipk, isk, pk, sk)
-    )`);
-  await sql.query(`create index if not exists fc_index_item on fc_index (collection, pk, sk)`);
   await sql.query(`
     create table if not exists fc_event (
       position bigserial primary key,
@@ -112,120 +100,160 @@ export async function migrate(sql: SqlClient): Promise<void> {
 
 /* ---------- Store ---------- */
 
+const SQL_TYPE: Record<FieldType, string> = { text: `text collate "C"`, number: "double precision", boolean: "boolean" };
+const CAST: Record<FieldType, string> = { text: "text", number: "double precision", boolean: "boolean" };
+const q = (name: string) => `"${name}"`;
+
+/**
+ * A table per collection, readable in SQL: a column per key, index and order field, the item as
+ * `data`, its `version`. Columns and indexes are added as the declaration grows; nothing is dropped.
+ */
 export class PostgresStore implements Store {
+  private readonly ready = new Map<string, Promise<void>>();
   constructor(private readonly sql: SqlClient) {}
+
   collection<T>(def: CollectionDef<T>): Collection<T> {
-    return new PostgresCollection(def, this.sql);
+    const d = def as CollectionDef<unknown>;
+    if (d.name === "fc_event") throw new Error(`collection name "${d.name}" is reserved`);
+    let ready = this.ready.get(d.name);
+    if (!ready) {
+      ready = createTable(this.sql, d);
+      ready.catch(() => this.ready.delete(d.name));
+      this.ready.set(d.name, ready);
+    }
+    return new PostgresCollection(d, this.sql, ready) as Collection<T>;
   }
 }
 
-function sortSql(column: string, cond: SortCondition | undefined, params: unknown[]): string {
-  if (!cond) return "";
-  const p = (v: string) => `$${params.push(v)}`;
-  if ("equals" in cond) return ` and ${column} = ${p(cond.equals)}`;
-  if ("beginsWith" in cond) return ` and starts_with(${column}, ${p(cond.beginsWith)})`;
-  if ("between" in cond) return ` and ${column} between ${p(cond.between[0])} and ${p(cond.between[1])}`;
-  if ("gt" in cond) return ` and ${column} > ${p(cond.gt)}`;
-  if ("gte" in cond) return ` and ${column} >= ${p(cond.gte)}`;
-  if ("lt" in cond) return ` and ${column} < ${p(cond.lt)}`;
-  return ` and ${column} <= ${p(cond.lte)}`;
-}
-
-class PostgresCollection<T> implements Collection<T> {
-  constructor(
-    private readonly def: CollectionDef<T>,
-    private readonly sql: SqlClient,
-  ) {}
-
-  async get(key: Key): Promise<Versioned<T> | undefined> {
-    const [row] = await this.sql.query<{ value: T; version: number }>(
-      `select value, version from fc_item where collection = $1 and pk = $2 and sk = $3`,
-      [this.def.name, key.pk, sortKey(key)],
+async function createTable(sql: SqlClient, def: CollectionDef<unknown>): Promise<void> {
+  const columns = columnsOf(def);
+  const keys = def.key as readonly string[];
+  const table = q(def.name);
+  await sql.transaction(async (tx) => {
+    // Replicas starting together create the table once.
+    await tx.query(`select pg_advisory_xact_lock(hashtext($1))`, [`forecode:${def.name}`]);
+    const keyColumns = columns.filter((c) => keys.includes(c.field));
+    await tx.query(
+      `create table if not exists ${table} (${keyColumns.map((c) => `${q(columnName(c.field))} ${SQL_TYPE[c.type]} not null`).join(", ")},
+       data jsonb not null, version integer not null,
+       primary key (${keyColumns.map((c) => q(columnName(c.field))).join(", ")}))`,
     );
-    return row && { value: row.value, version: row.version };
+    for (const c of columns) {
+      if (!keys.includes(c.field)) await tx.query(`alter table ${table} add column if not exists ${q(columnName(c.field))} ${SQL_TYPE[c.type]}`);
+    }
+    for (const [field, index] of Object.entries<{ order?: string } | undefined>(def.indexes as never)) {
+      const cols = [field, ...(index?.order ? [index.order] : []), ...keys.filter((k) => k !== field && k !== index?.order)];
+      const present = [field, ...(index?.order ? [index.order] : [])].map((f) => `${q(columnName(f))} is not null`).join(" and ");
+      await tx.query(
+        `create index if not exists ${q(`${def.name}_by_${columnName(field)}`)} on ${table} (${cols.map((f) => q(columnName(f))).join(", ")}) where ${present}`,
+      );
+    }
+  });
+}
+
+function rangeSql(column: string, type: FieldType, range: Range | undefined, params: unknown[]): string {
+  if (!range) return "";
+  const p = (v: Scalar) => `$${params.push(v)}::${CAST[type]}`;
+  if ("equals" in range) return ` and ${column} = ${p(range.equals)}`;
+  if ("beginsWith" in range) return ` and starts_with(${column}, $${params.push(range.beginsWith)}::text)`;
+  if ("between" in range) return ` and ${column} between ${p(range.between[0])} and ${p(range.between[1])}`;
+  if ("gt" in range) return ` and ${column} > ${p(range.gt)}`;
+  if ("gte" in range) return ` and ${column} >= ${p(range.gte)}`;
+  if ("lt" in range) return ` and ${column} < ${p(range.lt)}`;
+  return ` and ${column} <= ${p(range.lte)}`;
+}
+
+class PostgresCollection implements Collection<unknown> {
+  private readonly columns: Column[];
+  private readonly types: Record<string, FieldType>;
+  private readonly table: string;
+  constructor(
+    private readonly def: CollectionDef<unknown>,
+    private readonly sql: SqlClient,
+    private readonly ready: Promise<void>,
+  ) {
+    this.columns = columnsOf(def);
+    this.types = Object.fromEntries(this.columns.map((c) => [c.field, c.type]));
+    this.table = q(def.name);
   }
 
-  async put(item: T, options: WriteOptions = {}): Promise<number> {
-    const key = this.def.key(item);
-    const sk = sortKey(key);
+  /** `"sura" = $1::double precision and "verse" = $2::double precision` */
+  private whereKey(key: unknown, params: unknown[]): string {
+    const values = keyOf(this.def, key);
+    return (this.def.key as readonly string[]).map((f, i) => `${q(columnName(f))} = $${params.push(values[i])}::${CAST[this.types[f]!]}`).join(" and ");
+  }
+
+  async get(key: unknown): Promise<Versioned<unknown> | undefined> {
+    await this.ready;
+    const params: unknown[] = [];
+    const [row] = await this.sql.query<{ data: unknown; version: number }>(`select data, version from ${this.table} where ${this.whereKey(key, params)}`, params);
+    return row && { value: row.data, version: row.version };
+  }
+
+  async put(item: unknown, options: WriteOptions = {}): Promise<number> {
+    checkItem(this.def, item);
+    await this.ready;
+    const record = item as Record<string, unknown>;
     return this.sql.transaction(async (tx) => {
-      const current = await this.lock(tx, key);
+      const current = await this.lock(tx, item);
       this.check(options, current);
-      const version = current + 1;
-      await tx.query(
-        `insert into fc_item (collection, pk, sk, value, version) values ($1, $2, $3, $4::jsonb, $5)
-         on conflict (collection, pk, sk) do update set value = excluded.value, version = excluded.version`,
-        [this.def.name, key.pk, sk, JSON.stringify(item), version],
-      );
-      await tx.query(`delete from fc_index where collection = $1 and pk = $2 and sk = $3`, [this.def.name, key.pk, sk]);
-      for (const [name, fn] of Object.entries(this.def.indexes)) {
-        const k = fn(item);
-        if (!k) continue;
-        await tx.query(`insert into fc_index (collection, index_name, ipk, isk, pk, sk) values ($1, $2, $3, $4, $5, $6)`, [
-          this.def.name,
-          name,
-          k.pk,
-          sortKey(k),
-          key.pk,
-          sk,
-        ]);
+      const params: unknown[] = [JSON.stringify(item), current + 1];
+      const values = this.columns.map((c) => `$${params.push(record[c.field] ?? null)}::${CAST[c.type]}`);
+      const names = this.columns.map((c) => q(columnName(c.field)));
+      if (current === 0) {
+        try {
+          await tx.query(`insert into ${this.table} (data, version, ${names.join(", ")}) values ($1::text::jsonb, $2::integer, ${values.join(", ")})`, params);
+        } catch (error) {
+          // Another writer inserted the same key since the lock found none.
+          if ((error as { code?: string }).code === "23505") throw new ConcurrencyError(this.def.name, options.expectedVersion ?? 0, 1);
+          throw error;
+        }
+      } else {
+        const set = names.map((n, i) => `${n} = ${values[i]}`).join(", ");
+        await tx.query(`update ${this.table} set data = $1::text::jsonb, version = $2::integer, ${set} where ${this.whereKey(item, params)}`, params);
       }
-      return version;
+      return current + 1;
     });
   }
 
-  async delete(key: Key, options: WriteOptions = {}): Promise<void> {
+  async delete(key: unknown, options: WriteOptions = {}): Promise<void> {
+    await this.ready;
     await this.sql.transaction(async (tx) => {
       const current = await this.lock(tx, key);
       this.check(options, current);
-      const args = [this.def.name, key.pk, sortKey(key)];
-      await tx.query(`delete from fc_index where collection = $1 and pk = $2 and sk = $3`, args);
-      await tx.query(`delete from fc_item where collection = $1 and pk = $2 and sk = $3`, args);
+      const params: unknown[] = [];
+      await tx.query(`delete from ${this.table} where ${this.whereKey(key, params)}`, params);
     });
   }
 
-  async query(query: Query): Promise<Page<T>> {
-    if (query.index && !(query.index in this.def.indexes)) throw new Error(`${this.def.name}: no index ${query.index}`);
-    const desc = query.order === "desc";
-    const limit = query.limit ?? 100;
-    const params: unknown[] = [this.def.name, query.pk];
-    const cmp = desc ? "<" : ">";
-    const dir = desc ? "desc" : "asc";
-    let text: string;
-    if (query.index) {
-      params.push(query.index);
-      text =
-        `select x.isk as at, i.pk, i.sk, i.value, i.version from fc_index x
-         join fc_item i on i.collection = x.collection and i.pk = x.pk and i.sk = x.sk
-         where x.collection = $1 and x.ipk = $2 and x.index_name = $3` + sortSql("x.isk", query.sk, params);
-      if (query.after) {
-        const [a, b, c] = decodeCursor(query.after);
-        text += ` and (x.isk, x.pk, x.sk) ${cmp} ($${params.push(a)}, $${params.push(b)}, $${params.push(c)})`;
-      }
-      text += ` order by x.isk ${dir}, x.pk ${dir}, x.sk ${dir}`;
-    } else {
-      text = `select i.sk as at, i.pk, i.sk, i.value, i.version from fc_item i where i.collection = $1 and i.pk = $2` + sortSql("i.sk", query.sk, params);
-      if (query.after) {
-        const [a] = decodeCursor(query.after);
-        text += ` and i.sk ${cmp} $${params.push(a)}`;
-      }
-      text += ` order by i.sk ${dir}`;
+  async find(where: unknown, options: FindOptions = {}): Promise<Page<unknown>> {
+    const plan = planFind(this.def, where, options.range);
+    await this.ready;
+    const desc = options.order === "desc";
+    const limit = options.limit ?? 100;
+    const col = (f: string) => q(columnName(f));
+    const params: unknown[] = [];
+    let text = `select data, version from ${this.table} where ${col(plan.field)} = $${params.push(plan.value)}::${CAST[this.types[plan.field]!]}`;
+    if (plan.order) text += ` and ${col(plan.order)} is not null` + rangeSql(col(plan.order), this.types[plan.order]!, options.range, params);
+    if (options.after) {
+      const after = decodeCursor(options.after, plan.position.length);
+      const left = plan.position.map(col).join(", ");
+      const right = plan.position.map((f, i) => `$${params.push(after[i])}::${CAST[this.types[f]!]}`).join(", ");
+      text += ` and (${left}) ${desc ? "<" : ">"} (${right})`;
     }
-    text += ` limit ${limit + 1}`;
-    const rows = await this.sql.query<{ at: string; pk: string; sk: string; value: T; version: number }>(text, params);
+    text += ` order by ${plan.position.map((f) => `${col(f)} ${desc ? "desc" : "asc"}`).join(", ")} limit ${limit + 1}`;
+    const rows = await this.sql.query<{ data: Record<string, Scalar>; version: number }>(text, params);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return {
-      items: page.map((r) => ({ value: r.value, version: r.version })),
-      next: rows.length > limit && last ? encodeCursor([last.at, last.pk, last.sk] satisfies Cursor) : undefined,
+      items: page.map((r) => ({ value: r.data, version: r.version })),
+      next: rows.length > limit && last ? encodeCursor(plan.position.map((f) => last.data[f]!)) : undefined,
     };
   }
 
-  private async lock(tx: SqlClient, key: Key): Promise<number> {
-    const [row] = await tx.query<{ version: number }>(
-      `select version from fc_item where collection = $1 and pk = $2 and sk = $3 for update`,
-      [this.def.name, key.pk, sortKey(key)],
-    );
+  private async lock(tx: SqlClient, key: unknown): Promise<number> {
+    const params: unknown[] = [];
+    const [row] = await tx.query<{ version: number }>(`select version from ${this.table} where ${this.whereKey(key, params)} for update`, params);
     return row?.version ?? 0;
   }
 
@@ -281,7 +309,7 @@ export class PostgresEventLog implements EventLog {
         for (const [i, event] of events.entries()) {
           const [inserted] = await tx.query<EventRow>(
             `insert into fc_event (stream_type, stream_id, version, type, schema_version, payload, actor, correlation_id)
-             values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8) returning *`,
+             values ($1, $2, $3, $4, $5, $6::text::jsonb, $7::text::jsonb, $8) returning *`,
             [
               stream.type,
               stream.id,

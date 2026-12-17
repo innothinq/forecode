@@ -9,16 +9,17 @@ interface Row {
   payload: AdapterPayload;
   /** Epoch seconds. */
   expiresAt?: number;
+  /** From the payload, to be found by (`<model>#<value>`, as an interaction's uid is unique only per model). */
+  uid?: string;
+  userCode?: string;
+  grantId?: string;
 }
 
 export const oidcRows = defineCollection<Row>({
   name: "identity_oidc",
-  key: (r) => ({ pk: `${r.model}#${r.id}` }),
-  indexes: {
-    byUid: (r) => (r.payload.uid ? { pk: `uid#${r.model}#${r.payload.uid}` } : undefined),
-    byUserCode: (r) => (r.payload.userCode ? { pk: `code#${r.model}#${r.payload.userCode}` } : undefined),
-    byGrant: (r) => (r.payload.grantId ? { pk: `grant#${r.payload.grantId}`, sk: `${r.model}#${r.id}` } : undefined),
-  },
+  key: ["model", "id"],
+  indexes: { uid: {}, userCode: {}, grantId: {} },
+  types: { expiresAt: "number" },
 });
 
 export function storeAdapter(store: Store, clock: Clock) {
@@ -30,35 +31,44 @@ export function storeAdapter(store: Store, clock: Clock) {
     constructor(readonly name: string) {}
 
     async upsert(id: string, payload: AdapterPayload, expiresIn: number): Promise<void> {
-      await rows.put({ model: this.name, id, payload, expiresAt: expiresIn ? seconds() + expiresIn : undefined });
+      const scoped = (value: unknown) => (typeof value === "string" ? `${this.name}#${value}` : undefined);
+      await rows.put({
+        model: this.name,
+        id,
+        payload,
+        expiresAt: expiresIn ? seconds() + expiresIn : undefined,
+        uid: scoped(payload.uid),
+        userCode: scoped(payload.userCode),
+        grantId: typeof payload.grantId === "string" ? payload.grantId : undefined,
+      });
     }
 
     async find(id: string): Promise<AdapterPayload | undefined> {
-      return live((await rows.get({ pk: `${this.name}#${id}` }))?.value);
+      return live((await rows.get({ model: this.name, id }))?.value);
     }
 
     async findByUid(uid: string): Promise<AdapterPayload | undefined> {
-      return live((await rows.query({ index: "byUid", pk: `uid#${this.name}#${uid}`, limit: 1 })).items[0]?.value);
+      return live((await rows.find({ uid: `${this.name}#${uid}` }, { limit: 1 })).items[0]?.value);
     }
 
     async findByUserCode(userCode: string): Promise<AdapterPayload | undefined> {
-      return live((await rows.query({ index: "byUserCode", pk: `code#${this.name}#${userCode}`, limit: 1 })).items[0]?.value);
+      return live((await rows.find({ userCode: `${this.name}#${userCode}` }, { limit: 1 })).items[0]?.value);
     }
 
     async consume(id: string): Promise<void> {
-      const row = await rows.get({ pk: `${this.name}#${id}` });
+      const row = await rows.get({ model: this.name, id });
       if (row) await rows.put({ ...row.value, payload: { ...row.value.payload, consumed: seconds() } });
     }
 
     async destroy(id: string): Promise<void> {
-      await rows.delete({ pk: `${this.name}#${id}` });
+      await rows.delete({ model: this.name, id });
     }
 
     async revokeByGrantId(grantId: string): Promise<void> {
       let after: string | undefined;
       do {
-        const page = await rows.query({ index: "byGrant", pk: `grant#${grantId}`, after, limit: 100 });
-        for (const item of page.items) await rows.delete({ pk: `${item.value.model}#${item.value.id}` });
+        const page = await rows.find({ grantId }, { after, limit: 100 });
+        for (const item of page.items) await rows.delete({ model: item.value.model, id: item.value.id });
         after = page.next;
       } while (after);
     }

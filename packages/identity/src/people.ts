@@ -16,11 +16,8 @@ export interface Person {
 
 export const people = defineCollection<Person>({
   name: "identity_person",
-  key: (p) => ({ pk: `email#${p.email}` }),
-  indexes: {
-    byId: (p) => ({ pk: `id#${p.id}` }),
-    byStatus: (p) => ({ pk: `status#${p.status}`, sk: p.createdAt }),
-  },
+  key: "email",
+  indexes: { id: {}, status: { order: "createdAt" } },
 });
 
 interface Link {
@@ -32,7 +29,7 @@ interface Link {
   usedAt?: string;
 }
 
-const links = defineCollection<Link>({ name: "identity_link", key: (l) => ({ pk: `link#${l.hash}` }) });
+const links = defineCollection<Link>({ name: "identity_link", key: "hash" });
 
 export function normalizeEmail(email: string): string | undefined {
   const e = email.trim().toLowerCase();
@@ -77,7 +74,7 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
       .then((events) => ports.log.append({ type: "person", id: person.id }, [{ type, payload }], { expectedVersion: events.length, actor }));
 
   async function change(email: string, fn: (p: Person) => Person, type: string, payload: unknown, actor?: Actor) {
-    const current = await persons.get({ pk: `email#${email}` });
+    const current = await persons.get({ email });
     if (!current) throw new NotFoundError(`${email} is not known`);
     const next = fn(current.value);
     await persons.put(next, { expectedVersion: current.version });
@@ -90,7 +87,7 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
     try {
       await persons.put(person, { expectedVersion: 0 });
     } catch (error) {
-      if (error instanceof ConcurrencyError) return (await persons.get({ pk: `email#${email}` }))!.value;
+      if (error instanceof ConcurrencyError) return (await persons.get({ email }))!.value;
       throw error;
     }
     await record(person, status === "admitted" ? "person.admitted" : "person.requested", { email });
@@ -98,9 +95,9 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
   }
 
   return {
-    get: async (email: string) => (await persons.get({ pk: `email#${email}` }))?.value,
-    byId: async (id: string) => (await persons.query({ index: "byId", pk: `id#${id}`, limit: 1 })).items[0]?.value,
-    list: async (status: Status) => (await persons.query({ index: "byStatus", pk: `status#${status}`, order: "desc" })).items.map((i) => i.value),
+    get: async (email: string) => (await persons.get({ email }))?.value,
+    byId: async (id: string) => (await persons.find({ id }, { limit: 1 })).items[0]?.value,
+    list: async (status: Status) => (await persons.find({ status }, { order: "desc" })).items.map((i) => i.value),
 
     /**
      * Sends a sign-in link to an admitted person; an unknown address becomes a request (admins get a
@@ -141,7 +138,7 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
     /** Uses a link once: concurrent uses race on the version, only one wins. */
     async useLink(token: string, uid: string): Promise<LinkResult> {
       const store = ports.store.collection(links);
-      const found = await store.get({ pk: `link#${hash(token)}` });
+      const found = await store.get({ hash: hash(token) });
       if (!found || found.value.uid !== uid) return { error: "invalid" };
       if (found.value.usedAt) return { error: "used" };
       if (found.value.expiresAt < now()) return { error: "expired" };

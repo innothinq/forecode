@@ -88,7 +88,7 @@ self-hosted runners (ARC in the cluster) or GitHub's runners are configuration.
 
 ### 7. Channels: Slack, Microsoft Teams, WhatsApp, webhooks
 
-Named by meaning, configured by URL, as mail is (`@forecode/mail`, `mail-url`):
+Named by meaning, configured by URL, as mail is (`mail-url`):
 
 - A port `Notify`: `notify.send(audience, message)`; the channel is configuration
   (`slack://…`, `teams://…`, `whatsapp://…`, `https://…` for a webhook).
@@ -113,7 +113,8 @@ mapped to HTTP, MCP and the SDK. The platform is the first and largest test of t
 
 1. **A first product as the customer:** deploy its sign-in and the next services with forecode; canary by the
    CLI; the shared CI workflow.
-2. **Spec check** in the CLI and the `Flags` and `Notify` ports with local adapters.
+2. **Spec check** in the CLI; the `Search`, `Flags` and `Notify` ports with local
+   adapters (`Search`: OpenSearch in the cluster, an index of its own in a shared AOSS collection on AWS).
 3. **Platform, first slice:** releases with canary and promotion, flags, channels out; on
    `@forecode/identity`.
 4. **Specs and backlog** in the platform; channels in.
