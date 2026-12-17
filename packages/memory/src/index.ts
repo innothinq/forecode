@@ -217,8 +217,8 @@ export class MemoryStorage implements ObjectStorage {
 
 /** Keeps sent mail for tests and the local run. */
 export class MemoryMail implements Mail {
-  readonly sent: { to: string[]; subject: string; text: string; html?: string }[] = [];
-  async send(message: { to: string[]; subject: string; text: string; html?: string }) {
+  readonly sent: Parameters<Mail["send"]>[0][] = [];
+  async send(message: Parameters<Mail["send"]>[0]) {
     this.sent.push(structuredClone(message));
   }
 }

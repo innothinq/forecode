@@ -16,11 +16,12 @@ export interface ObjectStorage {
 }
 
 export interface Mail {
-  send(message: { to: string[]; subject: string; text: string; html?: string }): Promise<void>;
+  /** `from` defaults to the adapter's sender. */
+  send(message: { from?: string; to: string[]; subject: string; text: string; html?: string }): Promise<void>;
 }
 
 /**
- * Secrets by name (`signing-key`, `smtp-password`): lower case letters, digits and `-`. In the cluster
+ * Secrets by name (`signing-key`, `mail-url`): lower case letters, digits and `-`. In the cluster
  * they come from the service's Kubernetes secrets as environment variables (`SIGNING_KEY`), locally
  * from files; a service never reads them from anywhere else.
  */

@@ -27,7 +27,7 @@ describe("kubernetes manifests", () => {
     expect(env.FORECODE_ADAPTER).toBe("postgres");
     expect(env.DATABASE_URL).toEqual({ secretKeyRef: { name: "readings-db", key: "uri" } });
     expect(env.NATS_URL).toMatch(/^nats:\/\//);
-    expect(container.envFrom).toEqual([{ secretRef: { name: "smtp" } }, { secretRef: { name: "readings-accounts" } }]);
+    expect(container.envFrom).toEqual([{ secretRef: { name: "mail" } }, { secretRef: { name: "readings-accounts" } }]);
     expect(JSON.stringify(manifests)).not.toMatch(/password/i);
   });
 

@@ -1,0 +1,180 @@
+import { createHash, randomBytes } from "node:crypto";
+import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Actor, type Ports } from "@forecode/core";
+import { defaultTexts, fill, type IdentityConfig } from "./config";
+
+/** People, admission, roles and sign-in links. Every change is also an event. */
+
+export type Status = "requested" | "admitted" | "declined";
+
+export interface Person {
+  id: string;
+  email: string;
+  status: Status;
+  roles: Record<string, string[]>;
+  createdAt: string;
+}
+
+export const people = defineCollection<Person>({
+  name: "identity_person",
+  key: (p) => ({ pk: `email#${p.email}` }),
+  indexes: {
+    byId: (p) => ({ pk: `id#${p.id}` }),
+    byStatus: (p) => ({ pk: `status#${p.status}`, sk: p.createdAt }),
+  },
+});
+
+interface Link {
+  hash: string;
+  email: string;
+  /** The OIDC interaction the link finishes. */
+  uid: string;
+  expiresAt: string;
+  usedAt?: string;
+}
+
+const links = defineCollection<Link>({ name: "identity_link", key: (l) => ({ pk: `link#${l.hash}` }) });
+
+export function normalizeEmail(email: string): string | undefined {
+  const e = email.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : undefined;
+}
+
+export function allowed(email: string, list: string[] = []): boolean {
+  return list.some((entry) => {
+    const a = entry.trim().toLowerCase();
+    return a === "*" || a === email || (a.startsWith("@") && email.endsWith(a));
+  });
+}
+
+const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** A few requests per key in a quarter hour, in memory (one replica). */
+class Limiter {
+  private readonly hits = new Map<string, number[]>();
+  constructor(private readonly now: () => number) {}
+  take(key: string, max: number): boolean {
+    const now = this.now();
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < 15 * 60_000);
+    const ok = recent.length < max;
+    if (ok) recent.push(now);
+    this.hits.set(key, recent);
+    return ok;
+  }
+}
+
+export type LinkResult = { person: Person } | { error: "invalid" | "used" | "expired" | "not_admitted" };
+
+export function identityPeople(ports: Ports, config: IdentityConfig) {
+  const texts = { ...defaultTexts, ...config.texts };
+  const minutes = config.linkMinutes ?? 15;
+  const limiter = new Limiter(() => ports.clock.now().getTime());
+  const persons = ports.store.collection(people);
+  const now = () => ports.clock.now().toISOString();
+
+  const record = (person: Person, type: string, payload: unknown, actor?: Actor) =>
+    ports.log
+      .readStream({ type: "person", id: person.id })
+      .then((events) => ports.log.append({ type: "person", id: person.id }, [{ type, payload }], { expectedVersion: events.length, actor }));
+
+  async function change(email: string, fn: (p: Person) => Person, type: string, payload: unknown, actor?: Actor) {
+    const current = await persons.get({ pk: `email#${email}` });
+    if (!current) throw new NotFoundError(`${email} is not known`);
+    const next = fn(current.value);
+    await persons.put(next, { expectedVersion: current.version });
+    await record(next, type, payload, actor);
+    return next;
+  }
+
+  async function create(email: string, status: Status): Promise<Person> {
+    const person: Person = { id: ports.ids.next(), email, status, roles: {}, createdAt: now() };
+    try {
+      await persons.put(person, { expectedVersion: 0 });
+    } catch (error) {
+      if (error instanceof ConcurrencyError) return (await persons.get({ pk: `email#${email}` }))!.value;
+      throw error;
+    }
+    await record(person, status === "admitted" ? "person.admitted" : "person.requested", { email });
+    return person;
+  }
+
+  return {
+    get: async (email: string) => (await persons.get({ pk: `email#${email}` }))?.value,
+    byId: async (id: string) => (await persons.query({ index: "byId", pk: `id#${id}`, limit: 1 })).items[0]?.value,
+    list: async (status: Status) => (await persons.query({ index: "byStatus", pk: `status#${status}`, order: "desc" })).items.map((i) => i.value),
+
+    /**
+     * Sends a sign-in link to an admitted person; an unknown address becomes a request (admins get a
+     * mail). The caller answers the same in every case, so nobody learns who is admitted.
+     */
+    async requestLink(rawEmail: string, uid: string, client: string): Promise<"sent" | "requested" | "ignored"> {
+      const email = normalizeEmail(rawEmail);
+      if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
+      if (!limiter.take(`email:${email}`, 5) || !limiter.take(`client:${client}`, 30)) return "ignored";
+      let person = await this.get(email);
+      if (!person) person = await create(email, allowed(email, config.admission.allow) ? "admitted" : "requested");
+      if (person.status === "requested") {
+        if (limiter.take(`request:${email}`, 1)) {
+          await ports.mail.send({
+            from: config.mailFrom,
+            to: config.admission.admins,
+            subject: fill(texts.requestSubject, { name: config.name, email }),
+            text: fill(texts.requestText, { name: config.name, email }),
+          });
+        }
+        return "requested";
+      }
+      if (person.status !== "admitted") return "ignored";
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(ports.clock.now().getTime() + minutes * 60_000).toISOString();
+      await ports.store.collection(links).put({ hash: hash(token), email, uid, expiresAt }, { expectedVersion: 0 });
+      const link = `${config.issuer}/interaction/${uid}/link/${token}`;
+      await ports.mail.send({
+        from: config.mailFrom,
+        to: [email],
+        subject: fill(texts.mailSubject, { name: config.name }),
+        text: fill(texts.mailText, { name: config.name, link, minutes }),
+        html: `<p>${fill(texts.confirm, { name: config.name })}:</p><p><a href="${link}">${texts.confirmButton}</a></p>`,
+      });
+      return "sent";
+    },
+
+    /** Uses a link once: concurrent uses race on the version, only one wins. */
+    async useLink(token: string, uid: string): Promise<LinkResult> {
+      const store = ports.store.collection(links);
+      const found = await store.get({ pk: `link#${hash(token)}` });
+      if (!found || found.value.uid !== uid) return { error: "invalid" };
+      if (found.value.usedAt) return { error: "used" };
+      if (found.value.expiresAt < now()) return { error: "expired" };
+      try {
+        await store.put({ ...found.value, usedAt: now() }, { expectedVersion: found.version });
+      } catch (error) {
+        if (error instanceof ConcurrencyError) return { error: "used" };
+        throw error;
+      }
+      const person = await this.get(found.value.email);
+      if (person?.status !== "admitted") return { error: "not_admitted" };
+      await record(person, "person.signed_in", {});
+      return { person };
+    },
+
+    /** An admin admits a request, or invites someone directly. */
+    async admit(rawEmail: string, actor?: Actor): Promise<Person> {
+      const email = normalizeEmail(rawEmail);
+      if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
+      if (!(await this.get(email))) await create(email, "requested");
+      return change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", { email }, actor);
+    },
+
+    decline: (email: string, actor?: Actor) => change(email, (p) => ({ ...p, status: "declined" }), "person.declined", { email }, actor),
+
+    async grant(email: string, app: string, roles: string[], actor?: Actor): Promise<Person> {
+      const known = config.apps?.[app]?.roles;
+      if (!known) throw new RuleError("unknown_app", `Die App „${app}“ ist nicht konfiguriert.`);
+      const unknown = roles.filter((r) => !known.includes(r));
+      if (unknown.length) throw new RuleError("unknown_role", `Unbekannte Rollen für ${app}: ${unknown.join(", ")}`);
+      return change(email, (p) => ({ ...p, roles: { ...p.roles, [app]: roles } }), "person.roles_granted", { app, roles }, actor);
+    },
+  };
+}
+
+export type People = ReturnType<typeof identityPeople>;

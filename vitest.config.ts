@@ -16,7 +16,7 @@ export default defineConfig({
       "@forecode/local": src("local"),
       "@forecode/api": src("api"),
       "@forecode/identity": src("identity"),
-      "@forecode/smtp": src("smtp"),
+      "@forecode/mail": src("mail"),
     },
   },
   test: { include: ["packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts"] },

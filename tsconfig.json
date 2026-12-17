@@ -48,8 +48,8 @@
       "@forecode/identity": [
         "./packages/identity/src/index.ts"
       ],
-      "@forecode/smtp": [
-        "./packages/smtp/src/index.ts"
+      "@forecode/mail": [
+        "./packages/mail/src/index.ts"
       ]
     }
   },

@@ -40,7 +40,9 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | --- | --- |
 | `@forecode/core` | ports (`Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Secrets`, `Clock`, `Ids`), `defineCollection`, aggregates (`load`, `execute`), projections (`Projector`), errors |
 | `@forecode/memory` | in-memory adapters for tests and the local run |
-| `@forecode/local` | the local run's S3, SMTP and secrets as folders: objects, an outbox that prints each mail with its links, a file per secret |
+| `@forecode/mail` | how mail goes out, by configuration: the secret `mail-url` (`smtps://…` today; another transport is another scheme) |
+| `@forecode/identity` | the sign-in service: OIDC issuer (node-oidc-provider) whose only sign-in is a link by mail; admission, roles per app; a product configures it, nothing more |
+| `@forecode/local` | the local run's storage, mail and secrets as folders: objects, an outbox that prints each mail with its links, a file per secret |
 | `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
 | `@forecode/conformance` | the contract of every port as a test suite |
 | `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`, `FORECODE_DATA_DIR`) |
@@ -49,10 +51,30 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | `@forecode/deploy` | `defineService` and the Kubernetes manifests (Deployment, Service, HTTPRoute, CronJob) |
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
 
-Planned: adapters for NATS JetStream, S3 (SeaweedFS) and SMTP; then DynamoDB, SQS/EventBridge, S3 and
-SES for AWS. Identity: `Authenticator` and `Authorizer` (Cedar) ports, and
-`@forecode/identity`, the sign-in service itself (magic links, OIDC, admission, roles, personal tokens),
-which a product instantiates with its configuration.
+Planned: adapters for NATS JetStream and S3 (SeaweedFS); then DynamoDB, SQS/EventBridge, S3 and
+SES for AWS. Next for identity: personal tokens for AIs, the admin views, and the `Authenticator` and `Authorizer`
+(Cedar) ports every service checks callers with.
+
+## Identity
+
+A product configures the sign-in; forecode runs it:
+
+```ts
+export default defineIdentity({
+  issuer: "https://accounts.example.com",
+  name: "Accounts",
+  mailFrom: "Accounts <no-reply@example.com>",
+  clients: [{ id: "atlas", redirectUris: ["https://atlas.example.com/auth/callback"] }],
+  apps: { atlas: { roles: ["pruefer", "uebersetzer", "leser"] } },
+  admission: { allow: ["@example.com"], admins: ["admin@example.com"] },
+  // secrets by name: signing-keys, cookie-keys; mail goes out as the secret mail-url says
+});
+await serveIdentity(await createPorts(), config);
+```
+
+A link is valid 15 minutes and once, signs in only by the button on its page (not when a mail scanner
+opens it), and an unknown address gets the same answer as a known one; it becomes a request the
+admins are told about. Locally keys are made per run and the mail with the link is printed.
 
 ## A service
 

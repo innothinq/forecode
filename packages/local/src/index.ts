@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { checkSecretName, type Mail, type ObjectStorage, type Secrets } from "@forecode/core";
 
 /**
- * Adapters for the local run: the platform's S3, SMTP and secrets as folders, so a service runs on a
+ * Adapters for the local run: the platform's storage, mail and secrets as folders, so a service runs on a
  * laptop with what it keeps surviving a restart, and nothing to start.
  */
 
@@ -97,7 +97,7 @@ export class OutboxMail implements Mail {
 }
 
 function eml(message: Message): string {
-  const head = [`To: ${message.to.join(", ")}`, `Subject: ${message.subject}`, "MIME-Version: 1.0"];
+  const head = [...(message.from ? [`From: ${message.from}`] : []), `To: ${message.to.join(", ")}`, `Subject: ${message.subject}`, "MIME-Version: 1.0"];
   if (!message.html) return [...head, "Content-Type: text/plain; charset=utf-8", "", message.text, ""].join("\r\n");
   const b = "forecode-boundary";
   return [

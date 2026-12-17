@@ -40,7 +40,8 @@ export interface KubernetesTarget {
   databaseSecretKey?: string;
   natsUrl?: string;
   s3Endpoint?: string;
-  smtpSecret?: string;
+  /** The platform's secret with `MAIL_URL` (how mail goes out). */
+  mailSecret?: string;
   timeZone?: string;
   imagePullSecret?: string;
 }
@@ -65,7 +66,7 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
   if (service.uses.storage) env.push({ name: "S3_ENDPOINT", value: target.s3Endpoint ?? "http://seaweedfs-s3.seaweedfs.svc:8333" });
   const envFrom = [
     ...(service.uses.storage ? [{ secretRef: { name: `${name}-s3` } }] : []),
-    ...(service.uses.mail ? [{ secretRef: { name: target.smtpSecret ?? "smtp" } }] : []),
+    ...(service.uses.mail ? [{ secretRef: { name: target.mailSecret ?? "mail" } }] : []),
     ...(service.secrets ?? []).map((secret) => ({ secretRef: { name: secret } })),
   ];
   const container = {

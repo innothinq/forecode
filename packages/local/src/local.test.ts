@@ -49,9 +49,9 @@ describe("local secrets", () => {
     try {
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, "signing-key"), "geheim\n");
-      const secrets = new FileSecrets(dir, envSecrets({ SMTP_PASSWORD: "aus-env" }));
+      const secrets = new FileSecrets(dir, envSecrets({ MAIL_URL: "aus-env" }));
       expect(await secrets.get("signing-key")).toBe("geheim");
-      expect(await secrets.get("smtp-password")).toBe("aus-env");
+      expect(await secrets.get("mail-url")).toBe("aus-env");
       expect(await secrets.get("missing")).toBeUndefined();
       await expect(secrets.get("../etc/passwd")).rejects.toThrow(/secret name/);
     } finally {

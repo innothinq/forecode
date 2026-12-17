@@ -1,6 +1,7 @@
 import { envSecrets, randomIds, systemClock, type Mail, type ObjectStorage, type Ports, type Secrets } from "@forecode/core";
 import { FileSecrets, FileStorage, localLayout, OutboxMail } from "@forecode/local";
 import { MemoryBus, MemoryEventLog, MemoryMail, MemorySecrets, MemoryStorage, MemoryStore, memoryPorts } from "@forecode/memory";
+import { mailFromUrl } from "@forecode/mail";
 import { fromPglite, fromPostgresJs, migrate, PostgresEventLog, PostgresStore, type SqlClient } from "@forecode/postgres";
 
 /**
@@ -17,6 +18,8 @@ export interface RuntimeOptions {
   adapter?: Adapter;
   /** The folder for the local run; `false` keeps nothing on disk (tests). */
   dataDir?: string | false;
+  /** The secret that says how mail goes out (`smtps://…`); when it is set, also locally. Default `mail-url`. */
+  mailSecret?: string;
   databaseUrl?: string;
 }
 
@@ -36,7 +39,12 @@ export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> 
   const localMail = (): Mail => (options.dataDir === false ? new MemoryMail() : new OutboxMail(local?.mail));
   const localSecrets = (): Secrets =>
     options.dataDir === false ? new MemorySecrets() : local ? new FileSecrets(local.secrets, envSecrets()) : envSecrets();
-  if (adapter === "memory") return { ...memoryPorts(), mail: localMail(), secrets: localSecrets() };
+  const withMail = async (ports: Ports): Promise<Ports> => {
+    if (options.dataDir === false) return ports;
+    const url = await ports.secrets.get(options.mailSecret ?? "mail-url");
+    return url ? { ...ports, mail: mailFromUrl(url, process.env.MAIL_FROM) } : ports;
+  };
+  if (adapter === "memory") return withMail({ ...memoryPorts(), mail: localMail(), secrets: localSecrets() });
 
   let sql: SqlClient;
   let close: () => Promise<void>;
@@ -58,14 +66,14 @@ export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> 
     const client = postgres(url, { max: 10 });
     sql = fromPostgresJs(client as never);
     close = () => client.end();
-    // S3 and SMTP adapters for the cluster follow; until then these stay in memory.
+    // The S3 adapter for the cluster follows; until then objects stay in memory.
     storage = new MemoryStorage();
     mail = new MemoryMail();
     // The service's Kubernetes secrets, as environment variables (forecode.service.ts `secrets`).
     secrets = envSecrets();
   }
   await migrate(sql);
-  return {
+  return withMail({
     store: new PostgresStore(sql),
     log: new PostgresEventLog(sql),
     // NATS follows; in one process the in-memory bus delivers the same.
@@ -76,7 +84,7 @@ export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> 
     clock: systemClock,
     ids: randomIds,
     close,
-  };
+  });
 }
 
 /** Fresh ports for one test: in memory, or PGlite when `FORECODE_ADAPTER=pglite`; nothing on disk. */
