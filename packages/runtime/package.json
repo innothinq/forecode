@@ -1,6 +1,6 @@
 {
   "name": "@forecode/runtime",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0-alpha.3",
   "description": "Picks the adapter (memory, local, kubernetes, \u2026) for where a forecode service runs",
   "license": "Apache-2.0",
   "type": "module",

@@ -20,7 +20,7 @@ export async function createPorts(): Promise<Ports> {
   const base = { bus: new MemoryBus(), storage: new MemoryStorage(), mail, secrets, clock: systemClock, ids: randomIds };
   if (!url) return { ...base, store: new MemoryStore(), log: new MemoryEventLog(), close: async () => {} };
   const { default: postgres } = await import("postgres");
-  const client = postgres(url, { max: 10 });
+  const client = postgres(url, { max: 10, onnotice: () => {} }); // the "skipping" notices of migrate
   const sql = fromPostgresJs(client as never);
   await migrate(sql);
   return { ...base, store: new PostgresStore(sql), log: new PostgresEventLog(sql), close: () => client.end() };
