@@ -1,0 +1,88 @@
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+const pascal = (name: string) => name.replace(/(^|-)([a-z])/g, (_, __, c: string) => c.toUpperCase());
+
+/** The files of a new service: the domain first, infrastructure only as a description. */
+export function serviceFiles(name: string): Record<string, string> {
+  const Type = pascal(name);
+  return {
+    "package.json": JSON.stringify(
+      {
+        name,
+        private: true,
+        type: "module",
+        scripts: { test: "forecode test", "test:postgres": "forecode test --postgres", dev: "forecode dev" },
+        dependencies: { "@forecode/core": "2.0.0-alpha.0", "@forecode/runtime": "2.0.0-alpha.0", "@forecode/next": "2.0.0-alpha.0" },
+        devDependencies: { "@forecode/cli": "2.0.0-alpha.0", "@forecode/deploy": "2.0.0-alpha.0", vitest: "3.0.5", typescript: "5.7.3" },
+      },
+      null,
+      2,
+    ) + "\n",
+    "forecode.service.ts": `import { defineService } from "@forecode/deploy";
+
+export default defineService({
+  name: "${name}",
+  hosts: ["${name}.example.com"],
+  uses: { database: true },
+});
+`,
+    [`src/domain/${name}.ts`]: `import { RuleError, type Model } from "@forecode/core";
+
+export interface ${Type} {
+  title: string;
+}
+
+export type ${Type}Event = { type: "${name}.created"; payload: { title: string } };
+
+export const ${name.replace(/-/g, "_")}Model: Model<${Type} | undefined, ${Type}Event> = {
+  stream: "${name}",
+  initial: undefined,
+  evolve: (_state, event) => ({ title: event.payload.title }),
+};
+
+export function create(state: ${Type} | undefined, title: string): ${Type}Event[] {
+  if (state) throw new RuleError("exists", "Gibt es schon.");
+  if (!title.trim()) throw new RuleError("title_required", "Bitte einen Titel angeben.");
+  return [{ type: "${name}.created", payload: { title: title.trim() } }];
+}
+`,
+    [`src/application/${name}.ts`]: `import { execute, load, type Actor, type Ports } from "@forecode/core";
+import { create, ${name.replace(/-/g, "_")}Model as model } from "../domain/${name}";
+
+export function ${name.replace(/-/g, "_")}(ports: Ports) {
+  return {
+    async create(title: string, actor: Actor): Promise<string> {
+      const id = ports.ids.next();
+      await execute(ports.log, model, id, (s) => create(s, title), { actor, mustExist: false });
+      return id;
+    },
+    get: async (id: string) => (await load(ports.log, model, id)).state,
+  };
+}
+`,
+    [`test/${name}.test.ts`]: `import { expect, it } from "vitest";
+import { testPorts } from "@forecode/runtime";
+import { ${name.replace(/-/g, "_")} } from "../src/application/${name}";
+
+it("creates a ${name}", async () => {
+  const ports = await testPorts();
+  const app = ${name.replace(/-/g, "_")}(ports);
+  const id = await app.create("Erster Titel", { id: "u1", origin: "person" });
+  expect(await app.get(id)).toEqual({ title: "Erster Titel" });
+  await ports.close();
+});
+`,
+  };
+}
+
+export async function newService(dir: string, name: string): Promise<string> {
+  if (!/^[a-z]([a-z0-9-]*[a-z0-9])?$/.test(name)) throw new Error(`"${name}": lower case letters, digits and -`);
+  if (existsSync(dir)) throw new Error(`${dir} exists already`);
+  for (const [file, content] of Object.entries(serviceFiles(name))) {
+    await mkdir(dirname(join(dir, file)), { recursive: true });
+    await writeFile(join(dir, file), content);
+  }
+  return dir;
+}

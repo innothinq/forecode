@@ -1,0 +1,55 @@
+/**
+ * The event log: every change of a service is an event, appended and never changed. Read models are
+ * projections of it, history is read from it, integration events go out from it.
+ */
+
+export type Origin = "person" | "ai";
+
+export interface Actor {
+  id: string;
+  origin: Origin;
+  /** The personal token an AI acted with. */
+  token?: string;
+}
+
+export interface StreamRef {
+  type: string;
+  id: string;
+}
+
+export interface NewEvent<P = unknown> {
+  type: string;
+  payload: P;
+  schemaVersion?: number;
+}
+
+export interface StoredEvent<P = unknown> {
+  /** Global order over all streams, gapless and increasing. */
+  position: number;
+  stream: StreamRef;
+  /** 1, 2, 3 … within the stream. */
+  version: number;
+  type: string;
+  schemaVersion: number;
+  payload: P;
+  actor?: Actor;
+  correlationId?: string;
+  /** ISO 8601, UTC. */
+  at: string;
+}
+
+export interface AppendOptions {
+  /** The stream's current version: 0 for a new stream. */
+  expectedVersion: number;
+  actor?: Actor;
+  correlationId?: string;
+}
+
+export interface EventLog {
+  append(stream: StreamRef, events: NewEvent[], options: AppendOptions): Promise<StoredEvent[]>;
+  readStream(stream: StreamRef, options?: { fromVersion?: number; toVersion?: number }): Promise<StoredEvent[]>;
+  /** Events after a global position, in order. */
+  readAll(options?: { after?: number; limit?: number }): Promise<StoredEvent[]>;
+}
+
+export const streamName = (stream: StreamRef): string => `${stream.type}/${stream.id}`;

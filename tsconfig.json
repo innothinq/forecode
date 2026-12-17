@@ -1,29 +1,50 @@
 {
   "compilerOptions": {
-    "allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
-		"sourceMap": true,
-		"strict": true,
-		"experimentalDecorators": true,
-		"emitDecoratorMetadata": true,
+    "target": "ES2023",
     "module": "ESNext",
-    "target": "ESNext",
-		"isolatedModules": true,
-		"lib": [
-			"esnext",
-			"DOM",
-			"DOM.Iterable",
-			"ES2016",
-			"ES5"
-		],
-		"moduleResolution": "node",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@forecode/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@forecode/memory": [
+        "./packages/memory/src/index.ts"
+      ],
+      "@forecode/postgres": [
+        "./packages/postgres/src/index.ts"
+      ],
+      "@forecode/conformance": [
+        "./packages/conformance/src/index.ts"
+      ],
+      "@forecode/runtime": [
+        "./packages/runtime/src/index.ts"
+      ],
+      "@forecode/next": [
+        "./packages/next/src/index.ts"
+      ],
+      "@forecode/deploy": [
+        "./packages/deploy/src/index.ts"
+      ]
+    }
   },
-	"exclude": [
-		"../node_modules/**",
-		"./bin/**"
-	]
+  "include": ["examples/*/forecode.service.ts", 
+    "packages/*/src",
+    "examples/*/src",
+    "examples/*/test",
+    "vitest.config.ts"
+  ]
 }

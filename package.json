@@ -1,14 +1,21 @@
 {
-  "name": "forecode",
-  "version": "0.1.0",
-  "bin": {
-    "forecode": "./bin/forecode.js"
-  },
+  "name": "forecode-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.15.0",
   "scripts": {
-    "version": "echo $npm_package_version",
-    "postinstall": "node bin/postinstall.js"
+    "test": "vitest run",
+    "test:postgres": "FORECODE_ADAPTER=pglite vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "forecode": "tsx packages/cli/src/main.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2"
+    "@electric-sql/pglite": "0.2.17",
+    "@types/node": "22.10.2",
+    "postgres": "3.4.5",
+    "tsx": "4.19.2",
+    "typescript": "5.7.3",
+    "vitest": "3.0.5",
+    "zod": "3.24.1"
   }
 }

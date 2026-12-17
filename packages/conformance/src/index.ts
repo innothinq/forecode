@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { ConcurrencyError, defineCollection, type EventLog, type Store } from "@forecode/core";
+
+type Factory<T> = () => Promise<{ subject: T; close?: () => Promise<void> }>;
+
+async function using<T>(factory: Factory<T>, fn: (subject: T) => Promise<void>) {
+  const { subject, close } = await factory();
+  try {
+    await fn(subject);
+  } finally {
+    await close?.();
+  }
+}
+
+interface Verse {
+  sura: number;
+  verse: number;
+  text: string;
+  juz?: string;
+}
+
+const verses = defineCollection<Verse>({
+  name: "verses",
+  key: (v) => ({ pk: `sura#${v.sura}`, sk: String(v.verse).padStart(3, "0") }),
+  indexes: { byJuz: (v) => (v.juz ? { pk: v.juz, sk: `${v.sura}:${v.verse}` } : undefined) },
+});
+
+const verse = (sura: number, n: number, juz?: string): Verse => ({ sura, verse: n, text: `${sura}:${n}`, juz });
+
+/** The contract of `Store`: every adapter passes it unchanged. */
+export function storeSuite(name: string, factory: Factory<Store>) {
+  describe(`${name}: Store`, () => {
+    it("puts and gets with versions", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        expect(await c.get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+        expect(await c.put(verse(1, 1))).toBe(1);
+        expect(await c.put({ ...verse(1, 1), text: "changed" })).toBe(2);
+        expect(await c.get({ pk: "sura#1", sk: "001" })).toEqual({ value: { ...verse(1, 1), text: "changed" }, version: 2 });
+      }));
+
+    it("refuses a put with a stale or unexpected version", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        await c.put(verse(1, 1), { expectedVersion: 0 });
+        await expect(c.put(verse(1, 1), { expectedVersion: 0 })).rejects.toBeInstanceOf(ConcurrencyError);
+        await c.put(verse(1, 1), { expectedVersion: 1 });
+        await expect(c.put(verse(1, 1), { expectedVersion: 1 })).rejects.toBeInstanceOf(ConcurrencyError);
+      }));
+
+    it("deletes, with an optional expected version", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        await c.put(verse(1, 1));
+        await expect(c.delete({ pk: "sura#1", sk: "001" }, { expectedVersion: 2 })).rejects.toBeInstanceOf(ConcurrencyError);
+        await c.delete({ pk: "sura#1", sk: "001" }, { expectedVersion: 1 });
+        expect(await c.get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+      }));
+
+    it("keeps collections apart", () =>
+      using(factory, async (store) => {
+        const other = defineCollection<Verse>({ name: "other", key: verses.key });
+        await store.collection(verses).put(verse(1, 1));
+        expect(await store.collection(other).get({ pk: "sura#1", sk: "001" })).toBeUndefined();
+      }));
+
+    it("queries a partition by sort conditions, in order both ways", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        for (const n of [3, 1, 7, 2, 5]) await c.put(verse(2, n));
+        await c.put(verse(3, 1));
+        const sks = async (q: Parameters<typeof c.query>[0]) => (await c.query(q)).items.map((i) => i.value.verse);
+        expect(await sks({ pk: "sura#2" })).toEqual([1, 2, 3, 5, 7]);
+        expect(await sks({ pk: "sura#2", order: "desc" })).toEqual([7, 5, 3, 2, 1]);
+        expect(await sks({ pk: "sura#2", sk: { between: ["002", "005"] } })).toEqual([2, 3, 5]);
+        expect(await sks({ pk: "sura#2", sk: { gt: "003" } })).toEqual([5, 7]);
+        expect(await sks({ pk: "sura#2", sk: { lte: "002" } })).toEqual([1, 2]);
+        expect(await sks({ pk: "sura#2", sk: { beginsWith: "00" } })).toEqual([1, 2, 3, 5, 7]);
+        expect(await sks({ pk: "sura#2", sk: { equals: "007" } })).toEqual([7]);
+      }));
+
+    it("pages with a cursor until the end", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        for (let n = 1; n <= 7; n++) await c.put(verse(4, n));
+        for (const order of ["asc", "desc"] as const) {
+          const seen: number[] = [];
+          let after: string | undefined;
+          do {
+            const page = await c.query({ pk: "sura#4", limit: 3, after, order });
+            seen.push(...page.items.map((i) => i.value.verse));
+            after = page.next;
+          } while (after);
+          expect(seen).toEqual(order === "asc" ? [1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1]);
+        }
+      }));
+
+    it("queries a secondary index, which follows updates and leaves out items without a key", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        await c.put(verse(2, 1, "juz-1"));
+        await c.put(verse(1, 7, "juz-1"));
+        await c.put(verse(2, 142, "juz-2"));
+        await c.put(verse(2, 2));
+        const juz = async (pk: string) => (await c.query({ index: "byJuz", pk })).items.map((i) => i.value.text);
+        expect(await juz("juz-1")).toEqual(["1:7", "2:1"]);
+        await c.put(verse(2, 1, "juz-2"));
+        expect(await juz("juz-1")).toEqual(["1:7"]);
+        expect(await juz("juz-2")).toEqual(["2:1", "2:142"]);
+        await c.delete({ pk: "sura#1", sk: "007" });
+        expect(await juz("juz-1")).toEqual([]);
+      }));
+  });
+}
+
+/** The contract of `EventLog`. */
+export function eventLogSuite(name: string, factory: Factory<EventLog>) {
+  const reading = (id: string) => ({ type: "reading", id });
+  const ev = (type: string, payload: unknown = {}) => ({ type, payload });
+
+  describe(`${name}: EventLog`, () => {
+    it("appends with gapless stream versions and global positions", () =>
+      using(factory, async (log) => {
+        const a = await log.append(reading("a"), [ev("created", { title: "Üç Aylar" }), ev("renamed")], { expectedVersion: 0 });
+        const b = await log.append(reading("b"), [ev("created")], { expectedVersion: 0 });
+        const a2 = await log.append(reading("a"), [ev("renamed")], {
+          expectedVersion: 2,
+          actor: { id: "u1", origin: "ai", token: "t1" },
+          correlationId: "c1",
+        });
+        expect(a.map((e) => e.version)).toEqual([1, 2]);
+        expect(a2[0]).toMatchObject({ version: 3, actor: { id: "u1", origin: "ai", token: "t1" }, correlationId: "c1", schemaVersion: 1 });
+        const positions = [...a, ...b, ...a2].map((e) => e.position);
+        expect(positions).toEqual([...positions].sort((x, y) => x - y));
+        expect(new Set(positions).size).toBe(4);
+        expect(a[0]!.payload).toEqual({ title: "Üç Aylar" });
+        expect(Number.isNaN(Date.parse(a[0]!.at))).toBe(false);
+      }));
+
+    it("refuses an append with a stale version", () =>
+      using(factory, async (log) => {
+        await log.append(reading("a"), [ev("created")], { expectedVersion: 0 });
+        await expect(log.append(reading("a"), [ev("created")], { expectedVersion: 0 })).rejects.toBeInstanceOf(ConcurrencyError);
+        await expect(log.append(reading("a"), [ev("renamed")], { expectedVersion: 5 })).rejects.toBeInstanceOf(ConcurrencyError);
+        expect(await log.readStream(reading("a"))).toHaveLength(1);
+      }));
+
+    it("lets exactly one of two concurrent appends win", () =>
+      using(factory, async (log) => {
+        const results = await Promise.allSettled([
+          log.append(reading("a"), [ev("created")], { expectedVersion: 0 }),
+          log.append(reading("a"), [ev("created")], { expectedVersion: 0 }),
+        ]);
+        expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+        expect(await log.readStream(reading("a"))).toHaveLength(1);
+      }));
+
+    it("reads a stream by version range and everything after a position", () =>
+      using(factory, async (log) => {
+        await log.append(reading("a"), [ev("e1"), ev("e2"), ev("e3")], { expectedVersion: 0 });
+        await log.append(reading("b"), [ev("f1")], { expectedVersion: 0 });
+        expect((await log.readStream(reading("a"), { fromVersion: 2 })).map((e) => e.type)).toEqual(["e2", "e3"]);
+        expect((await log.readStream(reading("a"), { toVersion: 2 })).map((e) => e.type)).toEqual(["e1", "e2"]);
+        const all = await log.readAll();
+        expect(all.map((e) => e.type)).toEqual(["e1", "e2", "e3", "f1"]);
+        expect((await log.readAll({ after: all[1]!.position, limit: 1 })).map((e) => e.type)).toEqual(["e3"]);
+      }));
+  });
+}
