@@ -35,6 +35,8 @@ describe("readings over HTTP", () => {
     expect((await POST_passage(post({ address: "letters/1" }, "ayse"), { params: { id } })).status).toBe(422);
     expect((await POST_passage(post({ address: "letters/2" }, "mehmet"), { params: { id } })).status).toBe(403);
     expect((await POST_passage(post({ address: "letters/2" }, "ayse"), { params: { id: "nope" } })).status).toBe(404);
+    expect((await POST_passage(post({ address: "essays/25/6b#3a-h1.2" }, "ayse"), { params: { id } })).status).toBe(204);
+    expect((await POST_passage(post({ address: "essays#0f3a" }, "ayse"), { params: { id } })).status).toBe(422);
     expect((await POST_reading(post({ goal: 1 }, "ayse"))).status).toBe(400);
     expect((await POST_reading(post({ title: "Winter" }))).status).toBe(401);
   });

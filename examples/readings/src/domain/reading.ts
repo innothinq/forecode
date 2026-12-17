@@ -3,7 +3,7 @@ import { RuleError, type Model } from "@forecode/core";
 /** A reading for a gathering: a goal, and passages of the books in an order. */
 
 export interface Passage {
-  /** A book address, e.g. `essays/21#0f3a`. */
+  /** A book address, e.g. `essays/25/6b#3.2`. */
   address: string;
   note: string;
 }
@@ -46,7 +46,7 @@ export const readingModel: Model<Reading | undefined, ReadingEvent> = {
   },
 };
 
-const ADDRESS = /^[a-z_]+(\/[a-z0-9-]+)*(#[0-9a-hjkmnp-tv-z]{4}(\.\d+)?)?$/;
+const ADDRESS = /^[a-z_]+(\/[a-z0-9-]+)*(@\d{4}\.\d{2}\.\d+)?(#\d+[a-z]*(-h\d+)?(\.\d+)?)?$/;
 
 export const decide = {
   create(state: Reading | undefined, input: { title: string; goal: string; owner: string }): ReadingEvent[] {

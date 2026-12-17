@@ -19,12 +19,12 @@ describe("readings", () => {
 
   it("prepares a reading: passages added, ordered and listed for its owner", async () => {
     const id = await app.create({ title: "Üç Aylar, Winter reading", goal: "Yazı ve hizmetin kıymeti" }, teacher);
-    await app.addPassage(id, { address: "essays/21#0f3a", note: "Main letter" }, teacher);
+    await app.addPassage(id, { address: "essays/21@2026.12.1#4", note: "Main letter" }, teacher);
     await app.addPassage(id, { address: "notes/part-three/277", note: "Gönderen mektup" }, assistant);
     await app.movePassage(id, "notes/part-three/277", 0, teacher);
 
     const view = await app.get(id);
-    expect(view.passages.map((p) => p.address)).toEqual(["notes/part-three/277", "essays/21#0f3a"]);
+    expect(view.passages.map((p) => p.address)).toEqual(["notes/part-three/277", "essays/21@2026.12.1#4"]);
     expect((await app.mine(teacher)).map((r) => r.id)).toEqual([id]);
     expect(await app.mine(other)).toEqual([]);
   });

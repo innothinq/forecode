@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConcurrencyError, defineCollection, type EventLog, type Store } from "@forecode/core";
+import { ConcurrencyError, defineCollection, type EventLog, type ObjectStorage, type Store } from "@forecode/core";
 
 type Factory<T> = () => Promise<{ subject: T; close?: () => Promise<void> }>;
 
@@ -164,6 +164,44 @@ export function eventLogSuite(name: string, factory: Factory<EventLog>) {
         const all = await log.readAll();
         expect(all.map((e) => e.type)).toEqual(["e1", "e2", "e3", "f1"]);
         expect((await log.readAll({ after: all[1]!.position, limit: 1 })).map((e) => e.type)).toEqual(["e3"]);
+      }));
+  });
+}
+
+/** The contract of `ObjectStorage`. */
+export function storageSuite(name: string, factory: Factory<ObjectStorage>) {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const text = (body: Uint8Array | undefined) => body && new TextDecoder().decode(body);
+
+  describe(`${name}: ObjectStorage`, () => {
+    it("puts, gets, overwrites and deletes", () =>
+      using(factory, async (storage) => {
+        expect(await storage.get("videos/a.json")).toBeUndefined();
+        await storage.put("videos/a.json", bytes("eins"), { contentType: "application/json" });
+        expect(text(await storage.get("videos/a.json"))).toBe("eins");
+        await storage.put("videos/a.json", bytes("zwei"));
+        expect(text(await storage.get("videos/a.json"))).toBe("zwei");
+        await storage.delete("videos/a.json");
+        await storage.delete("videos/a.json");
+        expect(await storage.get("videos/a.json")).toBeUndefined();
+      }));
+
+    it("lists keys by prefix, sorted", () =>
+      using(factory, async (storage) => {
+        for (const key of ["videos/b/2.png", "videos/a.json", "videos/b/1.png", "audio/x.wav"]) await storage.put(key, bytes(key));
+        expect(await storage.list("videos/")).toEqual(["videos/a.json", "videos/b/1.png", "videos/b/2.png"]);
+        expect(await storage.list("videos/b/")).toEqual(["videos/b/1.png", "videos/b/2.png"]);
+        expect(await storage.list("none/")).toEqual([]);
+      }));
+
+    it("keeps bytes exactly, and a returned buffer is a copy", () =>
+      using(factory, async (storage) => {
+        const body = new Uint8Array([0, 255, 10, 13, 128]);
+        await storage.put("bin", body);
+        const read = (await storage.get("bin"))!;
+        expect([...read]).toEqual([0, 255, 10, 13, 128]);
+        read[0] = 7;
+        expect([...(await storage.get("bin"))!]).toEqual([0, 255, 10, 13, 128]);
       }));
   });
 }

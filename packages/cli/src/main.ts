@@ -9,7 +9,7 @@ const HELP = `forecode: write the domain, forecode does the rest
 
   forecode test [--postgres] [vitest args]   run the tests: in memory (fast) or on PostgreSQL in-process
   forecode watch                              tests in memory on every save
-  forecode dev [--persist]                    next dev with in-memory adapters, or PGlite kept in .forecode/
+  forecode dev [--persist]                    next dev in memory, or database, files and mail kept in .forecode/
   forecode new <name>                         a new service: domain, application, tests, forecode.service.ts
   forecode manifests --image <ref> [--out f]  Kubernetes manifests from forecode.service.ts
   forecode deploy --image <ref> [--apply]     the manifests to kubectl (a dry run without --apply)
@@ -64,10 +64,11 @@ export async function main(argv: string[]): Promise<number> {
       const persist = flag(args, "--persist");
       const env: Record<string, string> = { FORECODE_ADAPTER: persist ? "pglite" : "memory" };
       if (persist) {
-        env.FORECODE_DATA_DIR = resolve(".forecode/pglite");
+        env.FORECODE_DATA_DIR = resolve(".forecode");
         await mkdir(env.FORECODE_DATA_DIR, { recursive: true });
       }
-      console.log(`forecode dev: ${persist ? `PGlite in ${env.FORECODE_DATA_DIR}` : "in memory, nothing kept"}; no Docker needed`);
+      const where = persist ? `PostgreSQL (PGlite), files and mail in ${env.FORECODE_DATA_DIR}` : "in memory, nothing kept";
+      console.log(`forecode dev: ${where}; mail is printed here; no Docker needed`);
       return run("npx", ["next", "dev", ...args], env);
     }
     case "new": {

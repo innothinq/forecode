@@ -31,7 +31,7 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | --- | --- | --- |
 | Use-case tests | `forecode test`: in-memory adapters | milliseconds (5 tests of the example: 7 ms) |
 | Against PostgreSQL | `forecode test --postgres`: PGlite in-process, no Docker | ~0.4 s per fresh database |
-| Local run | `forecode dev`: `next dev` with in-memory adapters; `--persist` keeps PGlite in `.forecode/` | no containers to start |
+| Local run | `forecode dev`: `next dev` in memory; `--persist` keeps the database (PGlite), stored files and sent mail in `.forecode/`; mail and its links are printed | no containers to start |
 | Deployment | `forecode deploy --image …`: manifests from the descriptor to `kubectl` | one command, no chart to maintain |
 
 ## Packages
@@ -40,9 +40,10 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | --- | --- |
 | `@forecode/core` | ports (`Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Clock`, `Ids`), `defineCollection`, aggregates (`load`, `execute`), projections (`Projector`), errors |
 | `@forecode/memory` | in-memory adapters for tests and the local run |
+| `@forecode/local` | the local run's S3 and SMTP: a folder for objects, an outbox that prints each mail with its links and keeps it as `.eml` |
 | `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
 | `@forecode/conformance` | the contract of every port as a test suite |
-| `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`) |
+| `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`, `FORECODE_DATA_DIR`) |
 | `@forecode/next` | a use case as a Next.js route handler: validation, caller, error → status |
 | `@forecode/deploy` | `defineService` and the Kubernetes manifests (Deployment, Service, HTTPRoute, CronJob) |
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |

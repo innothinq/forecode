@@ -38,10 +38,14 @@
       ],
       "@forecode/deploy": [
         "./packages/deploy/src/index.ts"
+      ],
+      "@forecode/local": [
+        "./packages/local/src/index.ts"
       ]
     }
   },
-  "include": ["examples/*/forecode.service.ts", 
+  "include": [
+    "examples/*/forecode.service.ts",
     "packages/*/src",
     "examples/*/src",
     "examples/*/test",

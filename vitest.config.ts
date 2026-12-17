@@ -13,6 +13,7 @@ export default defineConfig({
       "@forecode/runtime": src("runtime"),
       "@forecode/next": src("next"),
       "@forecode/deploy": src("deploy"),
+      "@forecode/local": src("local"),
     },
   },
   test: { include: ["packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts"] },
