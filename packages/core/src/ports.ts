@@ -1,5 +1,5 @@
 import type { Store } from "./collection";
-import type { EventLog } from "./event-log";
+import type { Actor, EventLog } from "./event-log";
 
 /** Integration events between services (NATS JetStream in the cluster). */
 export interface EventBus {
@@ -43,6 +43,20 @@ export function checkSecretName(name: string): string {
 /** Secrets from the environment: `signing-key` is `SIGNING_KEY`. */
 export function envSecrets(env: Record<string, string | undefined> = process.env): Secrets {
   return { get: async (name) => env[checkSecretName(name).toUpperCase().replace(/-/g, "_")] };
+}
+
+/** Who calls, with what they may do in this app. */
+export interface Caller extends Actor {
+  email?: string;
+  /** Roles in this app, as the identity gives them. */
+  roles: string[];
+  /** For a personal token: what it was made for (`atlas:translate`); empty for a signed-in person. */
+  scopes: string[];
+}
+
+/** Finds the caller of a request: a signed-in person, or an AI with a personal token. */
+export interface Authenticator {
+  authenticate(request: Request): Promise<Caller | undefined>;
 }
 
 export interface Clock {

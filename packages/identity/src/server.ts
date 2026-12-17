@@ -2,10 +2,13 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { exportJWK, generateKeyPair } from "jose";
 import Provider, { errors, type ClientMetadata, type Configuration } from "oidc-provider";
-import { RuleError, type Ports } from "@forecode/core";
+import { RuleError, type Caller, type Ports } from "@forecode/core";
+import { handler } from "@forecode/api";
+import { identityApi } from "./api";
 import { storeAdapter } from "./adapter";
 import { defaultTexts, fill, type IdentityConfig, type Texts } from "./config";
 import { identityPeople, type People } from "./people";
+import { identityTokens, type Tokens } from "./tokens";
 
 /**
  * The identity service: an OIDC issuer (node-oidc-provider, certified) whose only sign-in is a link by
@@ -16,6 +19,7 @@ export interface Identity {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>;
   provider: Provider;
   people: People;
+  tokens: Tokens;
 }
 
 export async function createIdentity(ports: Ports, config: IdentityConfig): Promise<Identity> {
@@ -23,6 +27,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
   const production = config.production ?? process.env.NODE_ENV === "production";
   const days = config.sessionDays ?? 30;
   const people = identityPeople(ports, config);
+  const tokens = identityTokens(ports, config, people);
 
   const provider = new Provider(config.issuer, {
     adapter: storeAdapter(ports.store, ports.clock),
@@ -58,6 +63,17 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
   } satisfies Configuration);
   provider.proxy = true;
   const callback = provider.callback();
+
+  // The identity's own API takes the access tokens it issued, to any of its apps.
+  const api = handler(identityApi(config, people, tokens), {
+    actor: async (request): Promise<Caller | undefined> => {
+      const bearer = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+      const token = bearer && (await provider.AccessToken.find(bearer));
+      if (!token || token.isExpired || !token.accountId) return undefined;
+      const person = await people.byId(token.accountId);
+      return person?.status === "admitted" ? { id: person.id, origin: "person", email: person.email, roles: [], scopes: [] } : undefined;
+    },
+  });
 
   const html = (res: ServerResponse, status: number, body: string) => {
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
@@ -124,6 +140,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
       res.end("ok");
       return;
     }
+    if (path.startsWith("/api/")) return send(res, await api(await toRequest(req, config.issuer)));
     const match = /^\/interaction\/([A-Za-z0-9_-]+)(\/.*)?$/.exec(path);
     if (!match) return callback(req, res);
     try {
@@ -135,7 +152,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
     }
   }
 
-  return { handle, provider, people };
+  return { handle, provider, people, tokens };
 }
 
 /** Runs the identity service on a port (the container's entry). */
@@ -186,6 +203,23 @@ async function cookieKeys(ports: Ports, config: IdentityConfig, production: bool
   if (value) return value.split(",").map((k) => k.trim()).filter(Boolean);
   if (production) throw new Error(`secret "${name}" is not set`);
   return [randomBytes(32).toString("base64url")];
+}
+
+/* ---------- node ⇄ web ---------- */
+
+async function toRequest(req: IncomingMessage, base: string): Promise<Request> {
+  const chunks: Buffer[] = [];
+  if (req.method !== "GET" && req.method !== "HEAD") for await (const chunk of req) chunks.push(chunk as Buffer);
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+  return new Request(new URL(req.url ?? "/", base), { method: req.method, headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
+}
+
+async function send(res: ServerResponse, response: Response): Promise<void> {
+  const headers: Record<string, string> = {};
+  response.headers.forEach((value, key) => (headers[key] = value));
+  res.writeHead(response.status, headers);
+  res.end(Buffer.from(await response.arrayBuffer()));
 }
 
 /* ---------- pages ---------- */

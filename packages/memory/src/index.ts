@@ -1,5 +1,6 @@
 import {
   ConcurrencyError,
+  actorOf,
   checkSecretName,
   compareCursor,
   decodeCursor,
@@ -133,7 +134,7 @@ export class MemoryEventLog implements EventLog {
         type: event.type,
         schemaVersion: event.schemaVersion ?? 1,
         payload: structuredClone(event.payload),
-        actor: options.actor && { ...options.actor },
+        actor: options.actor && actorOf(options.actor),
         correlationId: options.correlationId,
         at,
       }),

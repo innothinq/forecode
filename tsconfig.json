@@ -50,6 +50,9 @@
       ],
       "@forecode/mail": [
         "./packages/mail/src/index.ts"
+      ],
+      "@forecode/auth": [
+        "./packages/auth/src/index.ts"
       ]
     }
   },

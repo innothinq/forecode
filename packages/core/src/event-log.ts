@@ -52,4 +52,7 @@ export interface EventLog {
   readAll(options?: { after?: number; limit?: number }): Promise<StoredEvent[]>;
 }
 
+/** The part of a caller an event keeps. */
+export const actorOf = (actor: Actor): Actor => ({ id: actor.id, origin: actor.origin, ...(actor.token ? { token: actor.token } : {}) });
+
 export const streamName = (stream: StreamRef): string => `${stream.type}/${stream.id}`;

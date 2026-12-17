@@ -42,6 +42,7 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | `@forecode/memory` | in-memory adapters for tests and the local run |
 | `@forecode/mail` | how mail goes out, by configuration: the secret `mail-url` (`smtps://…` today; another transport is another scheme) |
 | `@forecode/identity` | the sign-in service: OIDC issuer (node-oidc-provider) whose only sign-in is a link by mail; admission, roles per app; a product configures it, nothing more |
+| `@forecode/auth` | how a service finds its caller: `identityAuthenticator` (personal tokens of AIs by introspection, access tokens by userinfo, cached briefly), `localAuthenticator` for tests and the local run |
 | `@forecode/local` | the local run's storage, mail and secrets as folders: objects, an outbox that prints each mail with its links, a file per secret |
 | `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
 | `@forecode/conformance` | the contract of every port as a test suite |
@@ -52,8 +53,7 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
 
 Planned: adapters for NATS JetStream and S3 (SeaweedFS); then DynamoDB, SQS/EventBridge, S3 and
-SES for AWS. Next for identity: personal tokens for AIs, the admin views, and the `Authenticator` and `Authorizer`
-(Cedar) ports every service checks callers with.
+SES for AWS. Next for identity: the admin and token pages, and the `Authorizer` port on Cedar.
 
 ## Identity
 
@@ -75,6 +75,16 @@ await serveIdentity(await createPorts(), config);
 A link is valid 15 minutes and once, signs in only by the button on its page (not when a mail scanner
 opens it), and an unknown address gets the same answer as a known one; it becomes a request the
 admins are told about. Locally keys are made per run and the mail with the link is printed.
+
+Its API (`@forecode/api`, so also MCP and SDK): `people.list | admit | decline | grant` for admins,
+`tokens.create | mine | revoke` for personal tokens of AIs (one app, some scopes, shown once, stored
+hashed, expiring, revocable), `tokens.introspect` for the services. A service checks callers with
+`@forecode/auth`:
+
+```ts
+const auth = identityAuthenticator({ issuer: "https://accounts.example.com", app: "atlas", tokenPrefix: "acc" });
+export const POST = mcp(api, { name: "atlas", actor: callerOf(auth) });  // caller: person or AI, roles, scopes
+```
 
 ## A service
 

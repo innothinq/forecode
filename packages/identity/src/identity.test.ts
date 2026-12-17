@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ports } from "@forecode/core";
+import { identityAuthenticator } from "@forecode/auth";
 import { MemoryMail } from "@forecode/memory";
 import { testPorts } from "@forecode/runtime";
 import { createIdentity, defineIdentity, type Identity } from "./index";
@@ -61,7 +62,7 @@ describe("identity: OIDC with magic links", () => {
         name: "Accounts",
         mailFrom: "Accounts <no-reply@example.com>",
         clients: [{ id: "atlas", redirectUris: [REDIRECT] }],
-        apps: { atlas: { roles: ["pruefer", "uebersetzer", "leser"] } },
+        apps: { atlas: { roles: ["pruefer", "uebersetzer", "leser"], scopes: ["translate", "review"] } },
         admission: { allow: ["@example.com"], admins: ["admin@example.com"] },
       }),
     );
@@ -173,6 +174,68 @@ describe("identity: OIDC with magic links", () => {
     const later = Date.now() + 16 * 60_000;
     vi.spyOn(ports.clock, "now").mockReturnValue(new Date(later));
     expect(await identity.people.useLink(link.split("/").at(-1)!, uid)).toEqual({ error: "expired" });
+  });
+
+  /** The whole sign-in of an address, as an app does it; returns the tokens. */
+  async function signIn(email: string) {
+    const browser = new Browser(issuer);
+    const { uid, verifier } = await startSignIn(browser);
+    await browser.go(`/interaction/${uid}/email`, { form: { email } });
+    const done = await browser.follow(linkOf(email), { method: "POST" });
+    const code = new URL(done.location!).searchParams.get("code")!;
+    return fetch(`${issuer}/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: "atlas", code_verifier: verifier }),
+    }).then((r) => r.json() as Promise<{ access_token: string }>);
+  }
+
+  const call = (path: string, accessToken: string | undefined, body: unknown = {}) =>
+    fetch(`${issuer}/api/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  it("gives an AI a personal token that a service checks, until it is revoked", async () => {
+    await identity.people.admit("ayse@example.com");
+    await identity.people.grant("ayse@example.com", "atlas", ["uebersetzer"]);
+    const { access_token } = await signIn("ayse@example.com");
+
+    const created = await call("tokens", access_token, { app: "atlas", scopes: ["translate"], name: "Claude" });
+    expect(created.status).toBe(201);
+    const { id, token } = (await created.json()) as { id: string; token: string };
+    expect(token).toMatch(/^fc_/);
+    expect((await call("tokens", access_token, { app: "atlas", scopes: ["delete-everything"] })).status).toBe(422);
+    expect((await call("tokens", undefined, { app: "atlas", scopes: [] })).status).toBe(401);
+
+    const atlas = identityAuthenticator({ issuer, app: "atlas", cacheSeconds: 0 });
+    const as = (bearer: string) => atlas.authenticate(new Request("http://atlas/api", { headers: { authorization: `Bearer ${bearer}` } }));
+    const person = await identity.people.get("ayse@example.com");
+    expect(await as(token)).toEqual({ id: person!.id, origin: "ai", token: id, email: "ayse@example.com", roles: ["uebersetzer"], scopes: ["translate"] });
+    expect(await as(access_token)).toMatchObject({ id: person!.id, origin: "person", roles: ["uebersetzer"], scopes: [] });
+    expect(await identityAuthenticator({ issuer, app: "beacon", cacheSeconds: 0 }).authenticate(new Request("http://x", { headers: { authorization: `Bearer ${token}` } }))).toBeUndefined();
+    expect(await as(token.slice(0, -1) + (token.endsWith("A") ? "B" : "A"))).toBeUndefined();
+
+    expect((await fetch(`${issuer}/api/tokens/mine`, { headers: { authorization: `Bearer ${access_token}` } }).then((r) => r.json()))[0]).toMatchObject({ id, name: "Claude" });
+    expect((await call(`tokens/${id}/revoke`, access_token)).status).toBe(204);
+    expect(await as(token)).toBeUndefined();
+  });
+
+  it("lets only admins admit, decline and give roles", async () => {
+    await identity.people.admit("ayse@example.com");
+    const ayse = await signIn("ayse@example.com");
+    const admin = await signIn("admin@example.com");
+    const browser = new Browser(issuer);
+    const { uid } = await startSignIn(browser);
+    await browser.go(`/interaction/${uid}/email`, { form: { email: "fremd@example.org" } });
+
+    expect((await fetch(`${issuer}/api/people`, { headers: { authorization: `Bearer ${ayse.access_token}` } })).status).toBe(403);
+    const requests = await fetch(`${issuer}/api/people?status=requested`, { headers: { authorization: `Bearer ${admin.access_token}` } }).then((r) => r.json());
+    expect(requests.map((p: { email: string }) => p.email)).toEqual(["fremd@example.org"]);
+    expect((await call("people/admit", admin.access_token, { email: "fremd@example.org" })).status).toBe(200);
+    expect((await call("people/grant", admin.access_token, { email: "fremd@example.org", app: "atlas", roles: ["leser"] })).status).toBe(200);
+    expect((await identity.people.get("fremd@example.org"))).toMatchObject({ status: "admitted", roles: { atlas: ["leser"] } });
   });
 
   it("refuses roles an app does not have", async () => {

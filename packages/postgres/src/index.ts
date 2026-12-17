@@ -1,5 +1,6 @@
 import {
   ConcurrencyError,
+  actorOf,
   decodeCursor,
   encodeCursor,
   sortKey,
@@ -286,7 +287,7 @@ export class PostgresEventLog implements EventLog {
               event.type,
               event.schemaVersion ?? 1,
               JSON.stringify(event.payload),
-              options.actor ? JSON.stringify(options.actor) : null,
+              options.actor ? JSON.stringify(actorOf(options.actor)) : null,
               options.correlationId ?? null,
             ],
           );

@@ -11,8 +11,13 @@ export interface IdentityConfig {
   mailFrom: string;
   /** The apps that sign in (OIDC clients: authorization code with PKCE). */
   clients: ClientConfig[];
-  /** Roles per app, sent as the claim `roles: { <app>: [...] }`. */
-  apps?: Record<string, { roles: string[] }>;
+  /**
+   * Per app: its roles, sent as the claim `roles: { <app>: [...] }`, and the scopes a personal token
+   * for it may carry (`translate`, `read` …).
+   */
+  apps?: Record<string, { roles: string[]; scopes?: string[] }>;
+  /** Personal tokens start with it: `<prefix>_…` (default `fc`). */
+  tokenPrefix?: string;
   admission: {
     /** Admitted on their first sign-in: addresses, domains (`@example.com`) or `*`. Others become requests. */
     allow?: string[];

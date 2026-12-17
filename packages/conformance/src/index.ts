@@ -137,6 +137,13 @@ export function eventLogSuite(name: string, factory: Factory<EventLog>) {
         expect(Number.isNaN(Date.parse(a[0]!.at))).toBe(false);
       }));
 
+    it("keeps of a caller only who acted, not their roles", () =>
+      using(factory, async (log) => {
+        const caller = { id: "u1", origin: "person" as const, email: "a@b.de", roles: ["admin"], scopes: [] };
+        await log.append(reading("a"), [ev("created")], { expectedVersion: 0, actor: caller });
+        expect((await log.readStream(reading("a")))[0]!.actor).toEqual({ id: "u1", origin: "person" });
+      }));
+
     it("refuses an append with a stale version", () =>
       using(factory, async (log) => {
         await log.append(reading("a"), [ev("created")], { expectedVersion: 0 });
