@@ -19,6 +19,31 @@ export interface Mail {
   send(message: { to: string[]; subject: string; text: string; html?: string }): Promise<void>;
 }
 
+/**
+ * Secrets by name (`signing-key`, `smtp-password`): lower case letters, digits and `-`. In the cluster
+ * they come from the service's Kubernetes secrets as environment variables (`SIGNING_KEY`), locally
+ * from files; a service never reads them from anywhere else.
+ */
+export interface Secrets {
+  get(name: string): Promise<string | undefined>;
+}
+
+export async function requireSecret(secrets: Secrets, name: string): Promise<string> {
+  const value = await secrets.get(name);
+  if (value === undefined) throw new Error(`secret "${name}" is not set`);
+  return value;
+}
+
+export function checkSecretName(name: string): string {
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`secret name "${name}": lower case letters, digits and -`);
+  return name;
+}
+
+/** Secrets from the environment: `signing-key` is `SIGNING_KEY`. */
+export function envSecrets(env: Record<string, string | undefined> = process.env): Secrets {
+  return { get: async (name) => env[checkSecretName(name).toUpperCase().replace(/-/g, "_")] };
+}
+
 export interface Clock {
   now(): Date;
 }
@@ -34,6 +59,7 @@ export interface Ports {
   bus: EventBus;
   storage: ObjectStorage;
   mail: Mail;
+  secrets: Secrets;
   clock: Clock;
   ids: Ids;
   /** Releases connections. */

@@ -31,16 +31,16 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | --- | --- | --- |
 | Use-case tests | `forecode test`: in-memory adapters | milliseconds (5 tests of the example: 7 ms) |
 | Against PostgreSQL | `forecode test --postgres`: PGlite in-process, no Docker | ~0.4 s per fresh database |
-| Local run | `forecode dev`: `next dev` in memory; `--persist` keeps the database (PGlite), stored files and sent mail in `.forecode/`; mail and its links are printed | no containers to start |
+| Local run | `forecode dev`: `next dev` in memory; `--persist` keeps everything in `.forecode/`: `db/` (PGlite), `data/` (what S3 holds), `mail/` (`.eml`), `secrets/` (a file per secret); mail and its links are printed | no containers to start |
 | Deployment | `forecode deploy --image …`: manifests from the descriptor to `kubectl` | one command, no chart to maintain |
 
 ## Packages
 
 | Package | Contents |
 | --- | --- |
-| `@forecode/core` | ports (`Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Clock`, `Ids`), `defineCollection`, aggregates (`load`, `execute`), projections (`Projector`), errors |
+| `@forecode/core` | ports (`Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Secrets`, `Clock`, `Ids`), `defineCollection`, aggregates (`load`, `execute`), projections (`Projector`), errors |
 | `@forecode/memory` | in-memory adapters for tests and the local run |
-| `@forecode/local` | the local run's S3 and SMTP: a folder for objects, an outbox that prints each mail with its links and keeps it as `.eml` |
+| `@forecode/local` | the local run's S3, SMTP and secrets as folders: objects, an outbox that prints each mail with its links, a file per secret |
 | `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
 | `@forecode/conformance` | the contract of every port as a test suite |
 | `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`, `FORECODE_DATA_DIR`) |
@@ -49,7 +49,9 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
 
 Planned: adapters for NATS JetStream, S3 (SeaweedFS) and SMTP; then DynamoDB, SQS/EventBridge, S3 and
-SES for AWS; an `Authorizer` port on Cedar.
+SES for AWS. Identity: `Authenticator` and `Authorizer` (Cedar) ports, and
+`@forecode/identity`, the sign-in service itself (magic links, OIDC, admission, roles, personal tokens),
+which a product instantiates with its configuration.
 
 ## A service
 

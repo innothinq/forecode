@@ -20,6 +20,7 @@ export function serviceFiles(name: string): Record<string, string> {
       null,
       2,
     ) + "\n",
+    ".gitignore": "node_modules\n.next\n.forecode\n",
     "forecode.service.ts": `import { defineService } from "@forecode/deploy";
 
 export default defineService({

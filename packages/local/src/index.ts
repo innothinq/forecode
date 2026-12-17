@@ -1,11 +1,25 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
-import type { Mail, ObjectStorage } from "@forecode/core";
+import { checkSecretName, type Mail, type ObjectStorage, type Secrets } from "@forecode/core";
 
 /**
- * Adapters for the local run: the platform's S3 and SMTP as folders, so a service runs on a laptop
- * with what it keeps surviving a restart, and nothing to start.
+ * Adapters for the local run: the platform's S3, SMTP and secrets as folders, so a service runs on a
+ * laptop with what it keeps surviving a restart, and nothing to start.
  */
+
+/** Where the local run keeps things, below one folder (`.forecode/` of the service). */
+export function localLayout(root: string) {
+  return {
+    /** PostgreSQL (PGlite) */
+    db: join(root, "db"),
+    /** Objects, what S3 holds in the cluster */
+    data: join(root, "data"),
+    /** Sent mail as `.eml` */
+    mail: join(root, "mail"),
+    /** One file per secret, named like the secret */
+    secrets: join(root, "secrets"),
+  };
+}
 
 /** Object storage in a folder: the key is the path below it. */
 export class FileStorage implements ObjectStorage {
@@ -101,4 +115,24 @@ function eml(message: Message): string {
     `--${b}--`,
     "",
   ].join("\r\n");
+}
+
+/**
+ * Secrets as files (`secrets/signing-key`), for the local run; a secret without a file comes from the
+ * fallback (the environment), so `SIGNING_KEY=… forecode dev` works too.
+ */
+export class FileSecrets implements Secrets {
+  constructor(
+    private readonly dir: string,
+    private readonly fallback?: Secrets,
+  ) {}
+
+  async get(name: string): Promise<string | undefined> {
+    try {
+      return (await readFile(join(this.dir, checkSecretName(name)), "utf8")).trimEnd();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return this.fallback?.get(name);
+    }
+  }
 }

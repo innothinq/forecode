@@ -1,5 +1,6 @@
 import {
   ConcurrencyError,
+  checkSecretName,
   compareCursor,
   decodeCursor,
   encodeCursor,
@@ -22,6 +23,7 @@ import {
   type Page,
   type Ports,
   type Query,
+  type Secrets,
   type Store,
   type StoredEvent,
   type StreamRef,
@@ -221,6 +223,17 @@ export class MemoryMail implements Mail {
   }
 }
 
+/** Secrets a test sets. */
+export class MemorySecrets implements Secrets {
+  private readonly values: Map<string, string>;
+  constructor(values: Record<string, string> = {}) {
+    this.values = new Map(Object.entries(values));
+  }
+  async get(name: string) {
+    return this.values.get(checkSecretName(name));
+  }
+}
+
 /** A clock the test moves. */
 export class FixedClock implements Clock {
   constructor(private time = new Date("2026-01-01T00:00:00Z")) {}
@@ -240,6 +253,7 @@ export function memoryPorts(options: { clock?: Clock } = {}): Ports {
     bus: new MemoryBus(),
     storage: new MemoryStorage(),
     mail: new MemoryMail(),
+    secrets: new MemorySecrets(),
     clock,
     ids: randomIds,
     close: async () => {},

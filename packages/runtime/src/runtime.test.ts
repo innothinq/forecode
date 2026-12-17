@@ -1,11 +1,13 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { createPorts } from "./index";
 
-it("keeps database, files and mail of the local run across a restart", async () => {
+it("keeps database, files, mail and secrets of the local run in .forecode/ across a restart", async () => {
   const dir = await mkdtemp(join(tmpdir(), "forecode-run-"));
+  await mkdir(join(dir, "secrets"));
+  await writeFile(join(dir, "secrets", "signing-key"), "lokal");
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   try {
     const first = await createPorts({ adapter: "pglite", dataDir: dir });
@@ -17,8 +19,10 @@ it("keeps database, files and mail of the local run across a restart", async () 
     const second = await createPorts({ adapter: "pglite", dataDir: dir });
     expect(await second.log.readStream({ type: "reading", id: "a" })).toHaveLength(1);
     expect(await second.storage.list("videos/")).toEqual(["videos/intro.json"]);
+    expect(await second.secrets.get("signing-key")).toBe("lokal");
     await second.close();
 
+    expect((await readdir(dir)).sort()).toEqual(["data", "db", "mail", "secrets"]);
     expect((await readdir(join(dir, "mail"))).length).toBe(1);
     expect(info.mock.calls[0]![0]).toContain("http://localhost:3000/login/x");
   } finally {

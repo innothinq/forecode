@@ -1,9 +1,10 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { storageSuite } from "@forecode/conformance";
-import { FileStorage, OutboxMail } from "./index";
+import { envSecrets } from "@forecode/core";
+import { FileSecrets, FileStorage, OutboxMail } from "./index";
 
 storageSuite("local folder", async () => {
   const dir = await mkdtemp(join(tmpdir(), "forecode-storage-"));
@@ -36,6 +37,23 @@ describe("local outbox mail", () => {
       const eml = await readFile(join(dir, file!), "utf8");
       expect(eml).toContain("Subject: Anmelden bei Accounts");
       expect(eml).toContain("multipart/alternative");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("local secrets", () => {
+  it("reads a file per secret, falls back to the environment, refuses odd names", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "forecode-secrets-"));
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "signing-key"), "geheim\n");
+      const secrets = new FileSecrets(dir, envSecrets({ SMTP_PASSWORD: "aus-env" }));
+      expect(await secrets.get("signing-key")).toBe("geheim");
+      expect(await secrets.get("smtp-password")).toBe("aus-env");
+      expect(await secrets.get("missing")).toBeUndefined();
+      await expect(secrets.get("../etc/passwd")).rejects.toThrow(/secret name/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

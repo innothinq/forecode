@@ -1,15 +1,14 @@
-import { join } from "node:path";
-import { randomIds, systemClock, type Mail, type ObjectStorage, type Ports } from "@forecode/core";
-import { FileStorage, OutboxMail } from "@forecode/local";
-import { MemoryBus, MemoryEventLog, MemoryMail, MemoryStorage, MemoryStore, memoryPorts } from "@forecode/memory";
+import { envSecrets, randomIds, systemClock, type Mail, type ObjectStorage, type Ports, type Secrets } from "@forecode/core";
+import { FileSecrets, FileStorage, localLayout, OutboxMail } from "@forecode/local";
+import { MemoryBus, MemoryEventLog, MemoryMail, MemorySecrets, MemoryStorage, MemoryStore, memoryPorts } from "@forecode/memory";
 import { fromPglite, fromPostgresJs, migrate, PostgresEventLog, PostgresStore, type SqlClient } from "@forecode/postgres";
 
 /**
  * Picks the adapters for where the service runs. The service never knows which:
  *
  * - `memory`: tests and the fastest local run; nothing to start, nothing kept.
- * - `pglite`: PostgreSQL in-process. With a data folder (`FORECODE_DATA_DIR`) the database, the
- *   stored objects and the sent mail are kept there (`pglite/`, `storage/`, `mail/`).
+ * - `pglite`: PostgreSQL in-process. With a data folder (`FORECODE_DATA_DIR`, `.forecode/` by
+ *   `forecode dev --persist`) everything is kept there: `db/`, `data/` (S3), `mail/`, `secrets/`.
  * - `postgres`: the cluster; `DATABASE_URL`.
  */
 export type Adapter = "memory" | "pglite" | "postgres";
@@ -32,21 +31,26 @@ export function adapterFromEnv(env: NodeJS.ProcessEnv = process.env): Adapter {
 export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> {
   const adapter = options.adapter ?? adapterFromEnv();
   const dataDir = options.dataDir === false ? undefined : (options.dataDir ?? process.env.FORECODE_DATA_DIR);
+  const local = dataDir ? localLayout(dataDir) : undefined;
   // Locally mail is printed (a magic link is one click away) and kept in the data folder.
-  const localMail = (): Mail => (options.dataDir === false ? new MemoryMail() : new OutboxMail(dataDir && join(dataDir, "mail")));
-  if (adapter === "memory") return { ...memoryPorts(), mail: localMail() };
+  const localMail = (): Mail => (options.dataDir === false ? new MemoryMail() : new OutboxMail(local?.mail));
+  const localSecrets = (): Secrets =>
+    options.dataDir === false ? new MemorySecrets() : local ? new FileSecrets(local.secrets, envSecrets()) : envSecrets();
+  if (adapter === "memory") return { ...memoryPorts(), mail: localMail(), secrets: localSecrets() };
 
   let sql: SqlClient;
   let close: () => Promise<void>;
   let storage: ObjectStorage;
   let mail: Mail;
+  let secrets: Secrets;
   if (adapter === "pglite") {
     const { PGlite } = await import("@electric-sql/pglite");
-    const db = new PGlite(dataDir && join(dataDir, "pglite"));
+    const db = new PGlite(local?.db);
     sql = fromPglite(db);
     close = () => db.close();
-    storage = dataDir ? new FileStorage(join(dataDir, "storage")) : new MemoryStorage();
+    storage = local ? new FileStorage(local.data) : new MemoryStorage();
     mail = localMail();
+    secrets = localSecrets();
   } else {
     const url = options.databaseUrl ?? process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
@@ -57,6 +61,8 @@ export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> 
     // S3 and SMTP adapters for the cluster follow; until then these stay in memory.
     storage = new MemoryStorage();
     mail = new MemoryMail();
+    // The service's Kubernetes secrets, as environment variables (forecode.service.ts `secrets`).
+    secrets = envSecrets();
   }
   await migrate(sql);
   return {
@@ -66,6 +72,7 @@ export async function createPorts(options: RuntimeOptions = {}): Promise<Ports> 
     bus: new MemoryBus(),
     storage,
     mail,
+    secrets,
     clock: systemClock,
     ids: randomIds,
     close,
