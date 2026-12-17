@@ -7,6 +7,8 @@ storage, mail, deployment: each is a **port** the service is given, implemented 
 fits where it runs. The same service, with the same tests, runs in memory on a laptop, on PostgreSQL
 and NATS in Kubernetes, and later on DynamoDB and SQS in AWS.
 
+Where it goes: [docs/vision.md](docs/vision.md).
+
 forecode v2 is a kit for small, domain-driven services.
 Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the global SDK are gone.
 
