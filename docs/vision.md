@@ -18,16 +18,19 @@ a message in Slack says it is live; an AI works on all of it through MCP.
 | --- | --- | --- |
 | What | the framework, the CLI, the runtime adapters, the Kubernetes target, the CI workflow | the UI and services for teams: evidence-guided development (GIST), requirements, decision records, event storming and DDD, releases with canaries, flags, channels; the cloud targets (AWS, Azure, built on Pulumi) |
 | For | anyone who writes a service | teams and companies who release them together |
-| Licence | Apache-2.0, contributions under a CLA | free of charge, proprietary |
-| Runs | on the developer's machine, in any cluster, later AWS | self-hosted on the customer's servers, free; or hosted and run by us (forecode cloud), paid |
+| Licence | Apache-2.0, contributions under a CLA | proprietary; free on its own, paid once connected |
+| Runs | on the developer's machine, in any cluster, later AWS | self-hosted on the customer's servers, or hosted and run by us (forecode cloud) |
 
-The software costs nothing, the framework nor the platform, without a limit by revenue or team size.
-What is paid is operation: when we host and run it (servers, compute, databases, updates, backups,
-monitoring). Open packages never import proprietary ones: cloud targets are plugins the open CLI
-loads. The CLA lets contributions to the open part be used in the platform.
+The framework is free. The platform is free as long as it stands on its own: goals and evidence,
+requirements, decision records, event storming. It is paid **once it is connected** to what
+delivers: a repository (merge requests), a cluster or cloud account (releases, canaries, flags), a
+channel (notifications), whether self-hosted or in forecode cloud; forecode cloud adds the price of
+running it (servers, compute, databases, updates, backups). Open packages never import proprietary
+ones: cloud targets are plugins the open CLI loads. The CLA lets contributions to the open part be
+used in the platform.
 
-**Open:** the price model of forecode cloud (by usage, by environment, or flat), the platform's
-licence text, and whether the AWS and Azure targets are free like the rest.
+**Open:** what a connection is charged by (per connected repository, per environment or per
+developer), the price of running it in forecode cloud, and the platform's licence text.
 
 ## The thread, from requirement to release
 
