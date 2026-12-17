@@ -21,6 +21,14 @@ describe("kubernetes manifests", () => {
     expect(kinds).toEqual(["Namespace", "Deployment", "Service", "Gateway", "HTTPRoute", "HTTPRoute", "HTTPRoute", "CronJob"]);
   });
 
+  it("labels the namespace so the platform lets it reach what it uses, and enforces restricted pods", () => {
+    const namespace = manifests.find((m) => m.kind === "Namespace") as any;
+    expect(namespace.metadata.labels).toMatchObject({ "platform/postgres": "allowed", "pod-security.kubernetes.io/enforce": "restricted" });
+    const plain = kubernetesManifests(defineService({ name: "plain", routes: ["plain.example.com"], uses: {} }), { image: "x", accessLabels: { database: { db: "yes" } } });
+    expect((plain[0] as any).metadata.labels).not.toHaveProperty("platform/postgres");
+    expect((plain[0] as any).metadata.labels).not.toHaveProperty("db");
+  });
+
   it("gets a certificate for every host by its own gateway", () => {
     const gateway = manifests.find((m) => m.kind === "Gateway") as any;
     expect(gateway.metadata.annotations).toEqual({ "cert-manager.io/cluster-issuer": "letsencrypt-prod" });

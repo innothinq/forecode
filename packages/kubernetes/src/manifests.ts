@@ -15,7 +15,16 @@ export interface KubernetesTarget {
   mailSecret?: string;
   timeZone?: string;
   imagePullSecret?: string;
+  /**
+   * Labels the namespace gets for what the service uses, so the platform's network policies let it in.
+   * Default: `platform/postgres: allowed` for a database.
+   */
+  accessLabels?: Partial<Record<keyof ServiceDescriptor["uses"], Record<string, string>>>;
+  /** Pod security of the namespace; the pods forecode renders meet `restricted`. */
+  podSecurity?: "restricted" | "baseline";
 }
+
+const defaultAccessLabels: KubernetesTarget["accessLabels"] = { database: { "platform/postgres": "allowed" } };
 
 type Manifest = Record<string, unknown>;
 
@@ -62,7 +71,7 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
   const routes = service.routes.map(parseRoute);
 
   const manifests: Manifest[] = [
-    { apiVersion: "v1", kind: "Namespace", metadata: { name, labels } },
+    { apiVersion: "v1", kind: "Namespace", metadata: { name, labels: namespaceLabels(service, target, labels) } },
     {
       apiVersion: "apps/v1",
       kind: "Deployment",
@@ -157,4 +166,14 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
 /** One document kubectl, kustomize and Flux read (JSON is YAML). */
 export function asList(manifests: Manifest[]): string {
   return JSON.stringify({ apiVersion: "v1", kind: "List", items: manifests }, null, 2) + "\n";
+}
+
+function namespaceLabels(service: ServiceDescriptor, target: KubernetesTarget, labels: Record<string, string>): Record<string, string> {
+  const access = target.accessLabels ?? defaultAccessLabels ?? {};
+  const used = (Object.keys(service.uses) as (keyof ServiceDescriptor["uses"])[]).filter((use) => service.uses[use]);
+  return {
+    ...labels,
+    "pod-security.kubernetes.io/enforce": target.podSecurity ?? "restricted",
+    ...Object.assign({}, ...used.map((use) => access[use] ?? {})),
+  };
 }
