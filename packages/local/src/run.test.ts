@@ -30,3 +30,16 @@ it("keeps database, files, mail and secrets of the local run in .forecode/ acros
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("creates the data folder when it does not exist yet", async () => {
+  const root = await mkdtemp(join(tmpdir(), "forecode-run-"));
+  const dir = join(root, "service", ".forecode");
+  try {
+    const ports = await createPorts({ dataDir: dir });
+    await ports.log.append({ type: "reading", id: "a" }, [{ type: "created", payload: {} }], { expectedVersion: 0 });
+    await ports.close();
+    expect(await readdir(dir)).toContain("db");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

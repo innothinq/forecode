@@ -18,6 +18,7 @@ export async function createPorts(options: { dataDir?: string | false } = {}): P
   const mailUrl = ephemeral ? undefined : await secrets.get("mail-url");
   const mail: Mail = ephemeral ? new MemoryMail() : mailUrl ? mailFromUrl(mailUrl, process.env.MAIL_FROM) : new OutboxMail(local?.mail);
   const { PGlite } = await import("@electric-sql/pglite");
+  if (local) await mkdir(local.db, { recursive: true }); // PGlite creates only the last folder
   const db = new PGlite(local?.db);
   const sql = fromPglite(db);
   await migrate(sql);
