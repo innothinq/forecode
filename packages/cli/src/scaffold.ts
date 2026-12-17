@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** The version of forecode a new service starts with. */
-const VERSION = "2.0.0-alpha.1";
+const VERSION = "2.0.0-alpha.2";
 
 const pascal = (name: string) => name.replace(/(^|-)([a-z])/g, (_, __, c: string) => c.toUpperCase());
 

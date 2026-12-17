@@ -1,6 +1,6 @@
 {
   "name": "@forecode/identity",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.2",
   "description": "Sign-in by link: an OIDC issuer with admission, roles and personal tokens",
   "license": "Apache-2.0",
   "type": "module",
