@@ -14,19 +14,20 @@ a message in Slack says it is live; an AI works on all of it through MCP.
 
 ## Two products
 
-| | **forecode** (open source) | **forecode Platform** (commercial) |
+| | **forecode** (open source) | **forecode Platform** (forecode.dev) |
 | --- | --- | --- |
-| What | the framework, the CLI, the runtime adapters, the Kubernetes target, the CI workflow | the UI and services for teams: specs and backlog, releases, canaries, flags, channels, editor; the cloud targets (AWS, Azure, built on Pulumi) |
+| What | the framework, the CLI, the runtime adapters, the Kubernetes target, the CI workflow | the UI and services for teams: evidence-guided development (GIST), requirements, decision records, event storming and DDD, releases with canaries, flags, channels; the cloud targets (AWS, Azure, built on Pulumi) |
 | For | anyone who writes a service | teams and companies who release them together |
-| Licence | Apache-2.0, contributions under a CLA | free for individuals and businesses under 1 M revenue; per developer above; enterprise self-hosted; never opened later |
-| Runs | on the developer's machine, in any cluster, later AWS | as a service (forecode cloud) or self-hosted in the customer's cluster |
+| Licence | Apache-2.0, contributions under a CLA | free of charge, proprietary |
+| Runs | on the developer's machine, in any cluster, later AWS | self-hosted on the customer's servers, free; or hosted and run by us (forecode cloud), paid |
 
-Self-hosting on Kubernetes is open; what is paid is what is hard: the cloud targets and the platform
-for teams. Open packages never import licensed ones: cloud targets are plugins the open CLI loads.
-The CLA lets contributions to the open part be used in the commercial part.
+The software costs nothing, the framework nor the platform, without a limit by revenue or team size.
+What is paid is operation: when we host and run it (servers, compute, databases, updates, backups,
+monitoring). Open packages never import proprietary ones: cloud targets are plugins the open CLI
+loads. The CLA lets contributions to the open part be used in the platform.
 
-**Open:** the currency of the threshold, the price per developer, and the commercial licence text
-(by a lawyer, before money is taken; BSL does not fit, it must open after at most four years).
+**Open:** the price model of forecode cloud (by usage, by environment, or flat), the platform's
+licence text, and whether the AWS and Azure targets are free like the rest.
 
 ## The thread, from requirement to release
 
