@@ -84,7 +84,7 @@ export function readings(ports: Ports) {
 export const POST = route({ actor, input: schema, handle: ({ id, ...p }, { actor }) => app.addPassage(id, p, actor!) });
 
 // forecode.service.ts: what the service needs, by meaning; the target's adapter does the rest
-export default defineService({ name: "readings", hosts: ["readings.example.com"], uses: { database: true, bus: true } });
+export default defineService({ name: "readings", routes: ["readings.example.com"], uses: { database: true, bus: true } });
 ```
 
 The complete example is in [`examples/readings`](examples/readings): a reading of passages of

@@ -28,7 +28,7 @@ export function serviceFiles(name: string): Record<string, string> {
 
 export default defineService({
   name: "${name}",
-  hosts: ["${name}.example.com"],
+  routes: ["${name}.example.com"],
   uses: { database: true },
 });
 `,

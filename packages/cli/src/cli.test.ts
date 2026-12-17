@@ -27,7 +27,7 @@ describe("forecode CLI", () => {
       const code = await main(["manifests", "--image", "ghcr.io/example/readings:1", "--service", "examples/readings/forecode.service.ts"]);
       expect(code).toBe(0);
       const list = JSON.parse(String(out.mock.calls[0]![0]));
-      expect(list.items.map((m: { kind: string }) => m.kind)).toEqual(["Namespace", "Deployment", "Service", "HTTPRoute", "CronJob"]);
+      expect(list.items.map((m: { kind: string }) => m.kind)).toEqual(["Namespace", "Deployment", "Service", "Gateway", "HTTPRoute", "CronJob"]);
     } finally {
       out.mockRestore();
     }

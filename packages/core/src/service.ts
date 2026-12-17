@@ -7,8 +7,15 @@
 export interface ServiceDescriptor {
   /** DNS label: lower case letters, digits, `-`. Also the namespace and the database name. */
   name: string;
-  /** Hosts the service answers on, through the platform gateway. */
-  hosts: string[];
+  /**
+   * Where the service is reached: a host (`accounts.example.com`) or a host and a path (`example.org/accounts`).
+   * Always over TLS; the target issues the certificates. Under a path the service sees `/`
+   * (the prefix is removed), unless `keepPaths` (e.g. Next.js with `basePath`).
+   */
+  routes: string[];
+  keepPaths?: boolean;
+  /** Hosts that answer with a permanent redirect to another host, the path kept: `{ "www.example.org": "example.org" }`. */
+  redirects?: Record<string, string>;
   port?: number;
   replicas?: number;
   /** Ports the service uses; each one becomes the platform connection it needs. */
@@ -29,6 +36,38 @@ export function defineService(service: ServiceDescriptor): ServiceDescriptor {
   if (!/^[a-z]([a-z0-9-]{0,40}[a-z0-9])?$/.test(service.name)) {
     throw new Error(`service name "${service.name}": a DNS label of lower case letters, digits and -`);
   }
-  if (service.hosts.length === 0) throw new Error(`${service.name}: at least one host`);
+  if (service.routes.length === 0) throw new Error(`${service.name}: at least one route`);
+  service.routes.forEach(parseRoute);
+  for (const [from, to] of Object.entries(service.redirects ?? {})) {
+    checkHost(from);
+    checkHost(to);
+  }
   return service;
+}
+
+export interface Route {
+  host: string;
+  /** `/` or a prefix without a trailing slash: `/accounts`. */
+  path: string;
+}
+
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+function checkHost(host: string): string {
+  if (!HOST.test(host)) throw new Error(`host "${host}": a lower case domain name, e.g. accounts.example.com`);
+  return host;
+}
+
+/** `example.org/accounts` → `{ host: "example.org", path: "/accounts" }`. */
+export function parseRoute(route: string): Route {
+  const slash = route.indexOf("/");
+  const host = checkHost(slash < 0 ? route : route.slice(0, slash));
+  const path = slash < 0 ? "/" : route.slice(slash).replace(/\/+$/, "") || "/";
+  if (!/^\/([a-z0-9._~-]+(\/[a-z0-9._~-]+)*)?$/i.test(path)) throw new Error(`route "${route}": the path has letters, digits, . _ ~ - and / only`);
+  return { host, path };
+}
+
+/** The hosts a service needs a certificate for: its routes and its redirects. */
+export function hostsOf(service: ServiceDescriptor): string[] {
+  return [...new Set([...service.routes.map((r) => parseRoute(r).host), ...Object.keys(service.redirects ?? {})])];
 }

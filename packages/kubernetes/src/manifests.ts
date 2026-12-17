@@ -1,9 +1,12 @@
-import type { ServiceDescriptor } from "@forecode/core";
+import { hostsOf, parseRoute, type ServiceDescriptor } from "@forecode/core";
 
 /** What the cluster offers; the defaults are the conventions of the reference cluster. */
 export interface KubernetesTarget {
   image: string;
-  gateway?: { name: string; namespace: string };
+  /** The Gateway API class of the cluster's proxy. */
+  gatewayClass?: string;
+  /** The cert-manager issuer of the certificates (HTTP-01 through the platform's gateway). */
+  clusterIssuer?: string;
   /** CloudNativePG: the secret `<service>-db` with the key `uri` is made by the platform. */
   databaseSecretKey?: string;
   natsUrl?: string;
@@ -54,7 +57,9 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
     ...(target.imagePullSecret ? { imagePullSecrets: [{ name: target.imagePullSecret }] } : {}),
     securityContext: { seccompProfile: { type: "RuntimeDefault" } },
   };
-  const gateway = target.gateway ?? { name: "public", namespace: "gateway" };
+  const label = (host: string) => host.replaceAll(".", "-");
+  const hosts = hostsOf(service);
+  const routes = service.routes.map(parseRoute);
 
   const manifests: Manifest[] = [
     { apiVersion: "v1", kind: "Namespace", metadata: { name, labels } },
@@ -74,17 +79,57 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
       metadata: meta(""),
       spec: { selector: { "app.kubernetes.io/name": name }, ports: [{ name: "http", port: 80, targetPort: "http" }] },
     },
+    // The service's own gateway: a listener and a certificate per host, issued by cert-manager.
+    // The cluster's proxy serves every gateway on the same ports; the platform keeps http → https.
     {
       apiVersion: "gateway.networking.k8s.io/v1",
-      kind: "HTTPRoute",
-      metadata: meta(""),
+      kind: "Gateway",
+      metadata: { ...meta(""), annotations: { "cert-manager.io/cluster-issuer": target.clusterIssuer ?? "letsencrypt-prod" } },
       spec: {
-        parentRefs: [{ name: gateway.name, namespace: gateway.namespace }],
-        hostnames: service.hosts,
-        rules: [{ backendRefs: [{ name, port: 80 }] }],
+        gatewayClassName: target.gatewayClass ?? "traefik",
+        listeners: hosts.map((host) => ({
+          name: label(host),
+          protocol: "HTTPS",
+          port: 443,
+          hostname: host,
+          tls: { certificateRefs: [{ name: `${label(host)}-tls` }] },
+        })),
       },
     },
   ];
+  // A route per host, so the paths of one host never match on another.
+  for (const host of [...new Set(routes.map((r) => r.host))]) {
+    manifests.push({
+      apiVersion: "gateway.networking.k8s.io/v1",
+      kind: "HTTPRoute",
+      metadata: meta(label(host)),
+      spec: {
+        parentRefs: [{ name, sectionName: label(host) }],
+        hostnames: [host],
+        rules: routes
+          .filter((r) => r.host === host)
+          .map((r) => ({
+            matches: [{ path: { type: "PathPrefix", value: r.path } }],
+            ...(r.path !== "/" && !service.keepPaths
+              ? { filters: [{ type: "URLRewrite", urlRewrite: { path: { type: "ReplacePrefixMatch", replacePrefixMatch: "/" } } }] }
+              : {}),
+            backendRefs: [{ name, port: 80 }],
+          })),
+      },
+    });
+  }
+  for (const [from, to] of Object.entries(service.redirects ?? {})) {
+    manifests.push({
+      apiVersion: "gateway.networking.k8s.io/v1",
+      kind: "HTTPRoute",
+      metadata: meta(label(from)),
+      spec: {
+        parentRefs: [{ name, sectionName: label(from) }],
+        hostnames: [from],
+        rules: [{ filters: [{ type: "RequestRedirect", requestRedirect: { hostname: to, scheme: "https", statusCode: 301 } }] }],
+      },
+    });
+  }
   for (const job of service.schedules ?? []) {
     manifests.push({
       apiVersion: "batch/v1",

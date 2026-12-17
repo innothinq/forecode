@@ -4,7 +4,8 @@ import { asList, kubernetesManifests } from "./manifests.ts";
 
 const service = defineService({
   name: "readings",
-  hosts: ["readings.example.com"],
+  routes: ["readings.example.com", "example.org/readings", "example.org/lesen"],
+  redirects: { "www.readings.example.com": "readings.example.com" },
   uses: { database: true, bus: true, mail: true },
   schedules: [{ name: "reanchor", cron: "30 3 * * *", command: ["node", "dist/jobs/reanchor.js"] }],
   secrets: ["readings-accounts"],
@@ -16,11 +17,34 @@ describe("kubernetes manifests", () => {
   const deployment = manifests.find((m) => m.kind === "Deployment") as any;
   const container = deployment.spec.template.spec.containers[0];
 
-  it("renders namespace, deployment, service, route and one CronJob per schedule", () => {
-    expect(kinds).toEqual(["Namespace", "Deployment", "Service", "HTTPRoute", "CronJob"]);
-    const route = manifests.find((m) => m.kind === "HTTPRoute") as any;
-    expect(route.spec.parentRefs).toEqual([{ name: "public", namespace: "gateway" }]);
-    expect(route.spec.hostnames).toEqual(["readings.example.com"]);
+  it("renders namespace, deployment, service, its gateway, a route per host and redirect, a CronJob per schedule", () => {
+    expect(kinds).toEqual(["Namespace", "Deployment", "Service", "Gateway", "HTTPRoute", "HTTPRoute", "HTTPRoute", "CronJob"]);
+  });
+
+  it("gets a certificate for every host by its own gateway", () => {
+    const gateway = manifests.find((m) => m.kind === "Gateway") as any;
+    expect(gateway.metadata.annotations).toEqual({ "cert-manager.io/cluster-issuer": "letsencrypt-prod" });
+    expect(gateway.spec.listeners.map((l: any) => [l.hostname, l.port, l.tls.certificateRefs[0].name])).toEqual([
+      ["readings.example.com", 443, "readings-example-com-tls"],
+      ["example.org", 443, "example-org-tls"],
+      ["www.readings.example.com", 443, "www-readings-example-com-tls"],
+    ]);
+  });
+
+  it("maps hosts and paths, removing the prefix, and keeps the paths of one host to that host", () => {
+    const routes = manifests.filter((m) => m.kind === "HTTPRoute") as any[];
+    const byHost = Object.fromEntries(routes.map((r) => [r.spec.hostnames[0], r.spec]));
+    expect(byHost["readings.example.com"].rules).toEqual([{ matches: [{ path: { type: "PathPrefix", value: "/" } }], backendRefs: [{ name: "readings", port: 80 }] }]);
+    expect(byHost["example.org"].parentRefs).toEqual([{ name: "readings", sectionName: "example-org" }]);
+    expect(byHost["example.org"].rules.map((r: any) => [r.matches[0].path.value, r.filters[0].urlRewrite.path.replacePrefixMatch])).toEqual([
+      ["/readings", "/"],
+      ["/lesen", "/"],
+    ]);
+    expect(byHost["www.readings.example.com"].rules).toEqual([
+      { filters: [{ type: "RequestRedirect", requestRedirect: { hostname: "readings.example.com", scheme: "https", statusCode: 301 } }] },
+    ]);
+    const kept = kubernetesManifests({ ...service, keepPaths: true }, { image: "x" }).find((m: any) => m.spec?.hostnames?.[0] === "example.org") as any;
+    expect(kept.spec.rules[0].filters).toBeUndefined();
   });
 
   it("connects the ports the service uses to the platform, secrets only by reference", () => {
@@ -40,10 +64,18 @@ describe("kubernetes manifests", () => {
   });
 
   it("is one document for kubectl and Flux", () => {
-    expect(JSON.parse(asList(manifests))).toMatchObject({ kind: "List", items: { length: 5 } });
+    expect(JSON.parse(asList(manifests))).toMatchObject({ kind: "List", items: { length: 8 } });
   });
 
   it("refuses a name that is no DNS label", () => {
-    expect(() => defineService({ name: "Readings_App", hosts: ["x"], uses: {} })).toThrow(/DNS label/);
+    expect(() => defineService({ name: "Readings_App", routes: ["x.de"], uses: {} })).toThrow(/DNS label/);
+  });
+
+  it("refuses routes that are no host or path", () => {
+    expect(() => defineService({ name: "a", routes: [], uses: {} })).toThrow(/at least one route/);
+    expect(() => defineService({ name: "a", routes: ["https://a.de"], uses: {} })).toThrow(/domain name/);
+    expect(() => defineService({ name: "a", routes: ["a.de/x y"], uses: {} })).toThrow(/path/);
+    expect(() => defineService({ name: "a", routes: ["a.de"], redirects: { "www.a.de": "A.de" }, uses: {} })).toThrow(/domain name/);
+    expect(defineService({ name: "a", routes: ["a.de/x/"], uses: {} }).routes).toEqual(["a.de/x/"]);
   });
 });
