@@ -44,6 +44,7 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
 | `@forecode/conformance` | the contract of every port as a test suite |
 | `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`, `FORECODE_DATA_DIR`) |
+| `@forecode/api` | a service's API as named functions, mapped by simple semantic rules to HTTP routes, MCP tools and a typed client (the SDK) |
 | `@forecode/next` | a use case as a Next.js route handler: validation, caller, error → status |
 | `@forecode/deploy` | `defineService` and the Kubernetes manifests (Deployment, Service, HTTPRoute, CronJob) |
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
@@ -81,6 +82,30 @@ export default defineService({ name: "readings", hosts: ["readings.example.com"]
 
 The complete example is in [`examples/readings`](examples/readings): a reading of passages of
 books, with history per person or AI, a read model per owner, and HTTP routes.
+
+## API mapping
+
+A function's name says what it does; forecode maps it once to HTTP, MCP and the client:
+
+| Function | HTTP | MCP tool |
+| --- | --- | --- |
+| `readings.create` | `POST /api/readings` (201) | `readings_create` |
+| `readings.get` | `GET /api/readings/{id}` | `readings_get`, read-only |
+| `readings.mine` | `GET /api/readings/mine` | `readings_mine`, read-only |
+| `readings.addPassage` | `POST /api/readings/{id}/add-passage` | `readings_add_passage` |
+| `readings.removePassage` | `DELETE /api/readings/{id}/remove-passage` | `readings_remove_passage`, destructive |
+
+`get list find search mine history count` read, `delete remove` delete, everything else changes; an
+`id` in the input goes into the path; `http: { method, path }` overrides. The Zod input becomes the
+JSON schema of the MCP tool and the type of the client:
+
+```ts
+export const api = defineApi({ readings: { addPassage: fn({ description, input, handle }) } });
+export const { GET, POST, DELETE } = routes(handler(api, { actor }));     // app/api/[...path]/route.ts
+export const POST = mcp(api, { name: "readings", actor });                 // app/mcp/route.ts
+const sdk = createClient<typeof api>(contract, { baseUrl, token });       // in another service
+await sdk.readings.addPassage({ id, address: "essays/25/6b#3" });
+```
 
 ## Development
 
