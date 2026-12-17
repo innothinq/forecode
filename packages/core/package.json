@@ -1,6 +1,6 @@
 {
   "name": "@forecode/core",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0-alpha.1",
   "description": "Ports, data by access pattern, event log, aggregates and projections",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,7 +15,8 @@
   },
   "exports": "./src/index.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "publishConfig": {
     "access": "public",

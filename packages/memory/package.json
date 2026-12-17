@@ -1,6 +1,6 @@
 {
   "name": "@forecode/memory",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0-alpha.1",
   "description": "In-memory adapters of forecode's ports, for tests and the local run",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,7 +15,8 @@
   },
   "exports": "./src/index.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "dependencies": {
     "@forecode/core": "workspace:*"

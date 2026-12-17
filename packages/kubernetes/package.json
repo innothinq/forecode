@@ -1,13 +1,13 @@
 {
-  "name": "@forecode/postgres",
-  "version": "2.0.0-alpha.0",
-  "description": "Store and event log of forecode on PostgreSQL",
+  "name": "@forecode/kubernetes",
+  "version": "2.0.0-alpha.1",
+  "description": "The Kubernetes adapter: PostgreSQL, mail, secrets and the manifests of a forecode service",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/innothinq/forecode.git",
-    "directory": "packages/postgres"
+    "directory": "packages/kubernetes"
   },
   "homepage": "https://github.com/innothinq/forecode#readme",
   "engines": {
@@ -15,10 +15,14 @@
   },
   "exports": "./src/index.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "dependencies": {
-    "@forecode/core": "workspace:*"
+    "@forecode/core": "workspace:*",
+    "@forecode/memory": "workspace:*",
+    "postgres": "3.4.5",
+    "nodemailer": "10.6.1"
   },
   "publishConfig": {
     "access": "public",

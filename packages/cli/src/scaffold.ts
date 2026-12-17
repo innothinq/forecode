@@ -2,6 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+/** The version of forecode a new service starts with. */
+const VERSION = "2.0.0-alpha.1";
+
 const pascal = (name: string) => name.replace(/(^|-)([a-z])/g, (_, __, c: string) => c.toUpperCase());
 
 /** The files of a new service: the domain first, infrastructure only as a description. */
@@ -13,15 +16,15 @@ export function serviceFiles(name: string): Record<string, string> {
         name,
         private: true,
         type: "module",
-        scripts: { test: "forecode test", "test:postgres": "forecode test --postgres", dev: "forecode dev" },
-        dependencies: { "@forecode/core": "2.0.0-alpha.0", "@forecode/runtime": "2.0.0-alpha.0", "@forecode/next": "2.0.0-alpha.0" },
-        devDependencies: { "@forecode/cli": "2.0.0-alpha.0", "@forecode/deploy": "2.0.0-alpha.0", vitest: "3.0.5", typescript: "5.7.3" },
+        scripts: { test: "forecode test", "test:local": "forecode test --local", dev: "forecode dev" },
+        dependencies: { "@forecode/core": VERSION, "@forecode/runtime": VERSION, "@forecode/api": VERSION, "@forecode/kubernetes": VERSION },
+        devDependencies: { "@forecode/cli": VERSION, "@forecode/local": VERSION, vitest: "3.0.5", typescript: "5.7.3" },
       },
       null,
       2,
     ) + "\n",
     ".gitignore": "node_modules\n.next\n.forecode\n",
-    "forecode.service.ts": `import { defineService } from "@forecode/deploy";
+    "forecode.service.ts": `import { defineService } from "@forecode/core";
 
 export default defineService({
   name: "${name}",

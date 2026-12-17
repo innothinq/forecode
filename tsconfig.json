@@ -24,9 +24,6 @@
       "@forecode/memory": [
         "./packages/memory/src/index.ts"
       ],
-      "@forecode/postgres": [
-        "./packages/postgres/src/index.ts"
-      ],
       "@forecode/conformance": [
         "./packages/conformance/src/index.ts"
       ],
@@ -35,9 +32,6 @@
       ],
       "@forecode/next": [
         "./packages/next/src/index.ts"
-      ],
-      "@forecode/deploy": [
-        "./packages/deploy/src/index.ts"
       ],
       "@forecode/local": [
         "./packages/local/src/index.ts"
@@ -48,11 +42,11 @@
       "@forecode/identity": [
         "./packages/identity/src/index.ts"
       ],
-      "@forecode/mail": [
-        "./packages/mail/src/index.ts"
-      ],
       "@forecode/auth": [
         "./packages/auth/src/index.ts"
+      ],
+      "@forecode/kubernetes": [
+        "./packages/kubernetes/src/index.ts"
       ]
     },
     "allowImportingTsExtensions": true

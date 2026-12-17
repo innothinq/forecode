@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asList, defineService, kubernetesManifests } from "./index.ts";
+import { defineService } from "@forecode/core";
+import { asList, kubernetesManifests } from "./manifests.ts";
 
 const service = defineService({
   name: "readings",
@@ -24,7 +25,7 @@ describe("kubernetes manifests", () => {
 
   it("connects the ports the service uses to the platform, secrets only by reference", () => {
     const env = Object.fromEntries(container.env.map((e: any) => [e.name, e.value ?? e.valueFrom]));
-    expect(env.FORECODE_ADAPTER).toBe("postgres");
+    expect(env.FORECODE_ADAPTER).toBe("kubernetes");
     expect(env.DATABASE_URL).toEqual({ secretKeyRef: { name: "readings-db", key: "uri" } });
     expect(env.NATS_URL).toMatch(/^nats:\/\//);
     expect(container.envFrom).toEqual([{ secretRef: { name: "mail" } }, { secretRef: { name: "readings-accounts" } }]);

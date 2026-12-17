@@ -32,61 +32,33 @@ Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the glo
 | | How | Time |
 | --- | --- | --- |
 | Use-case tests | `forecode test`: in-memory adapters | milliseconds (5 tests of the example: 7 ms) |
-| Against PostgreSQL | `forecode test --postgres`: PGlite in-process, no Docker | ~0.4 s per fresh database |
+| On the local adapter | `forecode test --local`: PostgreSQL in-process, no Docker | ~0.4 s per fresh database |
 | Local run | `forecode dev`: `next dev` in memory; `--persist` keeps everything in `.forecode/`: `db/` (PGlite), `data/` (what S3 holds), `mail/` (`.eml`), `secrets/` (a file per secret); mail and its links are printed | no containers to start |
 | Deployment | `forecode deploy --image …`: manifests from the descriptor to `kubectl` | one command, no chart to maintain |
 
 ## Packages
 
+A service uses the ports and the data API of `core`; **the technology is always the adapter's**:
+
+| Adapter | For | Database | Mail | Secrets |
+| --- | --- | --- | --- | --- |
+| `@forecode/memory` | tests | in memory | kept | given |
+| `@forecode/local` | the laptop | PostgreSQL in-process (PGlite) | printed, `.eml` | files |
+| `@forecode/kubernetes` | the cluster | PostgreSQL | `mail-url` | the environment |
+| `@forecode/aws` (planned, licensed) | AWS | DynamoDB | SES | Secrets Manager |
+
 | Package | Contents |
 | --- | --- |
-| `@forecode/core` | ports (`Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Secrets`, `Clock`, `Ids`), `defineCollection`, aggregates (`load`, `execute`), projections (`Projector`), errors |
-| `@forecode/memory` | in-memory adapters for tests and the local run |
-| `@forecode/mail` | how mail goes out, by configuration: the secret `mail-url` (`smtps://…` today; another transport is another scheme) |
-| `@forecode/identity` | the sign-in service: OIDC issuer (node-oidc-provider) whose only sign-in is a link by mail; admission, roles per app; a product configures it, nothing more |
-| `@forecode/auth` | how a service finds its caller: `identityAuthenticator` (personal tokens of AIs by introspection, access tokens by userinfo, cached briefly), `localAuthenticator` for tests and the local run |
-| `@forecode/local` | the local run's storage, mail and secrets as folders: objects, an outbox that prints each mail with its links, a file per secret |
-| `@forecode/postgres` | `Store` and `EventLog` on PostgreSQL (postgres.js in the cluster, PGlite locally); append-only log enforced by triggers |
+| `@forecode/core` | ports, data by access pattern, event log, aggregates, projections, `defineService` |
+| `@forecode/runtime` | picks the adapter: `FORECODE_ADAPTER=memory|local|kubernetes|<name>` |
 | `@forecode/conformance` | the contract of every port as a test suite |
-| `@forecode/runtime` | picks the adapters from the environment (`FORECODE_ADAPTER=memory|pglite|postgres`, `FORECODE_DATA_DIR`) |
-| `@forecode/api` | a service's API as named functions, mapped by simple semantic rules to HTTP routes, MCP tools and a typed client (the SDK) |
-| `@forecode/next` | a use case as a Next.js route handler: validation, caller, error → status |
-| `@forecode/deploy` | `defineService` and the Kubernetes manifests (Deployment, Service, HTTPRoute, CronJob) |
+| `@forecode/api` | a service's API as named functions: HTTP routes, MCP tools, a typed client (the SDK) |
+| `@forecode/next` | a use case as a Next.js route handler |
+| `@forecode/auth` | how a service finds its caller (person or AI, roles, scopes) |
+| `@forecode/identity` | the sign-in service: OIDC issuer, links by mail, admission, roles, personal tokens |
 | `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
 
-Planned: adapters for NATS JetStream and S3 (SeaweedFS); then DynamoDB, SQS/EventBridge, S3 and
-SES for AWS. Next for identity: the admin and token pages, and the `Authorizer` port on Cedar.
-
-## Identity
-
-A product configures the sign-in; forecode runs it:
-
-```ts
-export default defineIdentity({
-  issuer: "https://accounts.example.com",
-  name: "Accounts",
-  mailFrom: "Accounts <no-reply@example.com>",
-  clients: [{ id: "atlas", redirectUris: ["https://atlas.example.com/auth/callback"] }],
-  apps: { atlas: { roles: ["pruefer", "uebersetzer", "leser"] } },
-  admission: { allow: ["@example.com"], admins: ["admin@example.com"] },
-  // secrets by name: signing-keys, cookie-keys; mail goes out as the secret mail-url says
-});
-await serveIdentity(await createPorts(), config);
-```
-
-A link is valid 15 minutes and once, signs in only by the button on its page (not when a mail scanner
-opens it), and an unknown address gets the same answer as a known one; it becomes a request the
-admins are told about. Locally keys are made per run and the mail with the link is printed.
-
-Its API (`@forecode/api`, so also MCP and SDK): `people.list | admit | decline | grant` for admins,
-`tokens.create | mine | revoke` for personal tokens of AIs (one app, some scopes, shown once, stored
-hashed, expiring, revocable), `tokens.introspect` for the services. A service checks callers with
-`@forecode/auth`:
-
-```ts
-const auth = identityAuthenticator({ issuer: "https://accounts.example.com", app: "atlas", tokenPrefix: "acc" });
-export const POST = mcp(api, { name: "atlas", actor: callerOf(auth) });  // caller: person or AI, roles, scopes
-```
+Each package has its own README.
 
 ## A service
 
@@ -110,7 +82,7 @@ export function readings(ports: Ports) {
 // app/api/readings/[id]/passages/route.ts: Next.js
 export const POST = route({ actor, input: schema, handle: ({ id, ...p }, { actor }) => app.addPassage(id, p, actor!) });
 
-// forecode.service.ts: what the platform runs
+// forecode.service.ts: what the service needs, by meaning; the target's adapter does the rest
 export default defineService({ name: "readings", hosts: ["readings.example.com"], uses: { database: true, bus: true } });
 ```
 
@@ -159,8 +131,8 @@ Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Contributions need the
 
 ```sh
 pnpm install
-pnpm test             # all tests, in memory and the PostgreSQL conformance on PGlite
-pnpm test:postgres    # the use-case tests on PGlite too
+pnpm test             # all tests, in memory, and the database conformance in-process
+pnpm test:local       # the use-case tests on the local adapter too
 pnpm typecheck
 pnpm build            # dist/ of every package (JavaScript and types)
 pnpm forecode help

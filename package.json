@@ -5,10 +5,10 @@
   "packageManager": "pnpm@10.15.0",
   "scripts": {
     "test": "vitest run",
-    "test:postgres": "FORECODE_ADAPTER=pglite vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "forecode": "tsx packages/cli/src/main.ts",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test:local": "FORECODE_ADAPTER=local vitest run"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17",

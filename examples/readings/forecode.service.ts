@@ -1,4 +1,4 @@
-import { defineService } from "@forecode/deploy";
+import { defineService } from "@forecode/core";
 
 /** Everything the platform needs to run this service; nothing about it lives in `infrastructure`. */
 export default defineService({

@@ -22,6 +22,8 @@ import {
   type WriteOptions,
 } from "@forecode/core";
 
+/** The database of the Kubernetes target: PostgreSQL (CloudNativePG); locally the same SQL on PGlite. */
+
 /** The few things the adapter needs from a PostgreSQL driver. */
 export interface SqlClient {
   query<R = Record<string, unknown>>(text: string, params?: unknown[]): Promise<R[]>;

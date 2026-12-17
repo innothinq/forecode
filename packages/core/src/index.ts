@@ -4,3 +4,4 @@ export * from "./event-log.ts";
 export * from "./aggregate.ts";
 export * from "./projection.ts";
 export * from "./ports.ts";
+export * from "./service.ts";

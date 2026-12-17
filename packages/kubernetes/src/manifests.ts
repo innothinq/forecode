@@ -1,38 +1,6 @@
-/**
- * A service describes how it runs, in its own repository (`forecode.service.ts`); forecode turns the
- * description into what the target needs. The infrastructure repository holds the platform (cluster,
- * gateway, PostgreSQL, NATS, object storage, mail), never a service's configuration.
- */
-export interface ServiceDescriptor {
-  /** DNS label: lower case letters, digits, `-`. Also the namespace and the database name. */
-  name: string;
-  /** Hosts the service answers on, through the platform gateway. */
-  hosts: string[];
-  port?: number;
-  replicas?: number;
-  /** Ports the service uses; each one becomes the platform connection it needs. */
-  uses: { database?: boolean; bus?: boolean; storage?: boolean; mail?: boolean };
-  /** Integration events, for documentation and the bus permissions. */
-  events?: { publishes?: string[]; subscribes?: string[] };
-  /** Jobs: a command of the same image on a schedule (cron syntax, the platform's time zone). */
-  schedules?: { name: string; cron: string; command: string[] }[];
-  /** Plain settings; secrets come from the platform by name, never as values. */
-  env?: Record<string, string>;
-  secrets?: string[];
-  resources?: { cpu?: string; memory?: string };
-  /** The path the platform probes; it must answer 200 once the service can serve. */
-  health?: string;
-}
+import type { ServiceDescriptor } from "@forecode/core";
 
-export function defineService(service: ServiceDescriptor): ServiceDescriptor {
-  if (!/^[a-z]([a-z0-9-]{0,40}[a-z0-9])?$/.test(service.name)) {
-    throw new Error(`service name "${service.name}": a DNS label of lower case letters, digits and -`);
-  }
-  if (service.hosts.length === 0) throw new Error(`${service.name}: at least one host`);
-  return service;
-}
-
-/** What the platform offers; the defaults are the conventions of the reference cluster. */
+/** What the cluster offers; the defaults are the conventions of the reference cluster. */
 export interface KubernetesTarget {
   image: string;
   gateway?: { name: string; namespace: string };
@@ -55,7 +23,7 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
   const meta = (kind: string) => ({ name: kind ? `${name}-${kind}` : name, namespace: name, labels });
 
   const env: { name: string; value?: string; valueFrom?: unknown }[] = [
-    { name: "FORECODE_ADAPTER", value: service.uses.database ? "postgres" : "memory" },
+    { name: "FORECODE_ADAPTER", value: "kubernetes" },
     { name: "PORT", value: String(port) },
     ...Object.entries(service.env ?? {}).map(([k, value]) => ({ name: k, value })),
   ];

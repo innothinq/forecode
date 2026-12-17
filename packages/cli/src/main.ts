@@ -7,12 +7,12 @@ import { newService } from "./scaffold.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
 
-  forecode test [--postgres] [vitest args]   run the tests: in memory (fast) or on PostgreSQL in-process
+  forecode test [--local] [vitest args]      run the tests: in memory (fast) or on the local adapter
   forecode watch                              tests in memory on every save
   forecode dev [--persist]                    next dev in memory, or kept in .forecode/{db,data,mail,secrets}
   forecode new <name>                         a new service: domain, application, tests, forecode.service.ts
-  forecode manifests --image <ref> [--out f]  Kubernetes manifests from forecode.service.ts
-  forecode deploy --image <ref> [--apply]     the manifests to kubectl (a dry run without --apply)
+  forecode manifests --image <ref> [--out f]  what the target needs, from forecode.service.ts
+  forecode deploy --image <ref> [--apply]     to the target (kubernetes: kubectl; a dry run without --apply)
 `;
 
 function flag(args: string[], name: string): boolean {
@@ -47,7 +47,7 @@ async function manifests(args: string[]): Promise<string> {
   const file = resolve(option(args, "--service") ?? "forecode.service.ts");
   if (!existsSync(file)) throw new Error(`${file} not found; run this in a service or pass --service`);
   const { default: service } = await import(pathToFileURL(file).href);
-  const { kubernetesManifests, asList } = await import("@forecode/deploy");
+  const { kubernetesManifests, asList } = await import("@forecode/kubernetes");
   return asList(kubernetesManifests(service, { image, imagePullSecret: option(args, "--pull-secret") }));
 }
 
@@ -55,14 +55,14 @@ export async function main(argv: string[]): Promise<number> {
   const [command, ...args] = argv;
   switch (command) {
     case "test": {
-      const adapter = flag(args, "--postgres") ? "pglite" : "memory";
+      const adapter = flag(args, "--local") ? "local" : "memory";
       return run("npx", ["vitest", "run", ...args], { FORECODE_ADAPTER: adapter });
     }
     case "watch":
       return run("npx", ["vitest", ...args], { FORECODE_ADAPTER: "memory" });
     case "dev": {
       const persist = flag(args, "--persist");
-      const env: Record<string, string> = { FORECODE_ADAPTER: persist ? "pglite" : "memory" };
+      const env: Record<string, string> = { FORECODE_ADAPTER: persist ? "local" : "memory" };
       if (persist) {
         env.FORECODE_DATA_DIR = resolve(".forecode");
         await mkdir(env.FORECODE_DATA_DIR, { recursive: true });

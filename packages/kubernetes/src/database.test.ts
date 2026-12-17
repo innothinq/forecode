@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { eventLogSuite, storeSuite } from "@forecode/conformance";
-import { fromPglite, migrate, PostgresEventLog, PostgresStore } from "./index.ts";
+import { fromPglite, migrate, PostgresEventLog, PostgresStore } from "./database.ts";
 
 async function database() {
   const db = new PGlite();

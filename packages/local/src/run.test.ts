@@ -10,13 +10,13 @@ it("keeps database, files, mail and secrets of the local run in .forecode/ acros
   await writeFile(join(dir, "secrets", "signing-key"), "lokal");
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   try {
-    const first = await createPorts({ adapter: "pglite", dataDir: dir });
+    const first = await createPorts({ dataDir: dir });
     await first.log.append({ type: "reading", id: "a" }, [{ type: "created", payload: {} }], { expectedVersion: 0 });
     await first.storage.put("videos/intro.json", new TextEncoder().encode("{}"));
     await first.mail.send({ to: ["ayse@example.org"], subject: "Anmelden", text: "http://localhost:3000/login/x" });
     await first.close();
 
-    const second = await createPorts({ adapter: "pglite", dataDir: dir });
+    const second = await createPorts({ dataDir: dir });
     expect(await second.log.readStream({ type: "reading", id: "a" })).toHaveLength(1);
     expect(await second.storage.list("videos/")).toEqual(["videos/intro.json"]);
     expect(await second.secrets.get("signing-key")).toBe("lokal");

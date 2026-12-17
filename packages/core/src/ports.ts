@@ -67,7 +67,10 @@ export interface Ids {
   next(): string;
 }
 
-/** Everything a service may use from outside its domain. A service takes the ports it needs. */
+/**
+ * Everything a service may use from outside its domain. A service takes the ports it needs; an adapter
+ * (`memory`, `local`, `kubernetes`, later `aws`) provides all of them with the technology of its target.
+ */
 export interface Ports {
   store: Store;
   log: EventLog;
@@ -98,3 +101,8 @@ export const randomIds: Ids = {
     return head + Array.from(bytes, (b) => ALPHABET[b % 32]).join("");
   },
 };
+
+/** What an adapter package exports, so the runtime can load it by its name. */
+export interface Adapter {
+  createPorts(options?: { dataDir?: string | false }): Promise<Ports>;
+}

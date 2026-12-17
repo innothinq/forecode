@@ -1,11 +1,38 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
-import { checkSecretName, type Mail, type ObjectStorage, type Secrets } from "@forecode/core";
+import { checkSecretName, envSecrets, randomIds, systemClock, type Mail, type ObjectStorage, type Ports, type Secrets } from "@forecode/core";
+import { fromPglite, mailFromUrl, migrate, PostgresEventLog, PostgresStore } from "@forecode/kubernetes";
+import { MemoryBus, MemoryMail, MemorySecrets, MemoryStorage } from "@forecode/memory";
 
 /**
- * Adapters for the local run: the platform's storage, mail and secrets as folders, so a service runs on a
- * laptop with what it keeps surviving a restart, and nothing to start.
+ * The local run: the cluster on a laptop with nothing to start. The database is the Kubernetes target's
+ * PostgreSQL in-process (PGlite); storage, mail and secrets are folders. With a data folder
+ * (`.forecode/` by `forecode dev --persist`) everything survives a restart; with `false` nothing is
+ * kept (tests).
  */
+export async function createPorts(options: { dataDir?: string | false } = {}): Promise<Ports> {
+  const dataDir = options.dataDir === false ? undefined : (options.dataDir ?? process.env.FORECODE_DATA_DIR);
+  const local = dataDir ? localLayout(dataDir) : undefined;
+  const ephemeral = options.dataDir === false;
+  const secrets: Secrets = ephemeral ? new MemorySecrets() : local ? new FileSecrets(local.secrets, envSecrets()) : envSecrets();
+  const mailUrl = ephemeral ? undefined : await secrets.get("mail-url");
+  const mail: Mail = ephemeral ? new MemoryMail() : mailUrl ? mailFromUrl(mailUrl, process.env.MAIL_FROM) : new OutboxMail(local?.mail);
+  const { PGlite } = await import("@electric-sql/pglite");
+  const db = new PGlite(local?.db);
+  const sql = fromPglite(db);
+  await migrate(sql);
+  return {
+    store: new PostgresStore(sql),
+    log: new PostgresEventLog(sql),
+    bus: new MemoryBus(),
+    storage: local ? new FileStorage(local.data) : new MemoryStorage(),
+    mail,
+    secrets,
+    clock: systemClock,
+    ids: randomIds,
+    close: () => db.close(),
+  };
+}
 
 /** Where the local run keeps things, below one folder (`.forecode/` of the service). */
 export function localLayout(root: string) {

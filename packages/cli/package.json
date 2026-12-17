@@ -1,6 +1,6 @@
 {
   "name": "@forecode/cli",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0-alpha.1",
   "description": "forecode: test, run locally and deploy services",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,13 +15,15 @@
   },
   "exports": "./src/main.ts",
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "bin": {
     "forecode": "./bin/forecode.js"
   },
   "dependencies": {
-    "@forecode/deploy": "workspace:*"
+    "@forecode/core": "workspace:*",
+    "@forecode/kubernetes": "workspace:*"
   },
   "publishConfig": {
     "access": "public",
