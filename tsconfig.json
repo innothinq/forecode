@@ -41,6 +41,15 @@
       ],
       "@forecode/local": [
         "./packages/local/src/index.ts"
+      ],
+      "@forecode/api": [
+        "./packages/api/src/index.ts"
+      ],
+      "@forecode/identity": [
+        "./packages/identity/src/index.ts"
+      ],
+      "@forecode/smtp": [
+        "./packages/smtp/src/index.ts"
       ]
     }
   },
