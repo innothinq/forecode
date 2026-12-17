@@ -1,6 +1,30 @@
 {
   "name": "@forecode/deploy",
   "version": "2.0.0-alpha.0",
+  "description": "Service descriptors and their Kubernetes manifests",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/deploy"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  }
 }

@@ -1,6 +1,36 @@
 {
   "name": "@forecode/api",
   "version": "2.0.0-alpha.0",
+  "description": "A service's API as named functions: HTTP routes, MCP tools and a typed client",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/api"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@forecode/core": "workspace:*",
+    "@forecode/next": "workspace:*",
+    "zod": "3.24.1",
+    "zod-to-json-schema": "3.24.6"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  }
 }

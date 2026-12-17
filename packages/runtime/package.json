@@ -1,6 +1,39 @@
 {
   "name": "@forecode/runtime",
   "version": "2.0.0-alpha.0",
+  "description": "Picks forecode's adapters from the environment",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/runtime"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@forecode/core": "workspace:*",
+    "@forecode/memory": "workspace:*",
+    "@forecode/local": "workspace:*",
+    "@forecode/postgres": "workspace:*",
+    "@forecode/mail": "workspace:*",
+    "@electric-sql/pglite": "0.2.17",
+    "postgres": "3.4.5"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  }
 }

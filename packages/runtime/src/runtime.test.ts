@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { createPorts } from "./index";
+import { createPorts } from "./index.ts";
 
 it("keeps database, files, mail and secrets of the local run in .forecode/ across a restart", async () => {
   const dir = await mkdtemp(join(tmpdir(), "forecode-run-"));

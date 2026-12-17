@@ -4,11 +4,11 @@ import { exportJWK, generateKeyPair } from "jose";
 import Provider, { errors, type ClientMetadata, type Configuration } from "oidc-provider";
 import { RuleError, type Caller, type Ports } from "@forecode/core";
 import { handler } from "@forecode/api";
-import { identityApi } from "./api";
-import { storeAdapter } from "./adapter";
-import { defaultTexts, fill, type IdentityConfig, type Texts } from "./config";
-import { identityPeople, type People } from "./people";
-import { identityTokens, type Tokens } from "./tokens";
+import { identityApi } from "./api.ts";
+import { storeAdapter } from "./adapter.ts";
+import { defaultTexts, fill, type IdentityConfig, type Texts } from "./config.ts";
+import { identityPeople, type People } from "./people.ts";
+import { identityTokens, type Tokens } from "./tokens.ts";
 
 /**
  * The identity service: an OIDC issuer (node-oidc-provider, certified) whose only sign-in is a link by

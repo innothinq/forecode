@@ -10,7 +10,7 @@ import {
   type Ports,
   type StoredEvent,
 } from "@forecode/core";
-import { decide, readingModel, type Passage, type Reading } from "../domain/reading";
+import { decide, readingModel, type Passage, type Reading } from "../domain/reading.ts";
 
 /** The read model: one item per reading, and an index per owner, newest first. */
 export interface ReadingView extends Reading {

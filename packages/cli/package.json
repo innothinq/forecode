@@ -1,6 +1,38 @@
 {
   "name": "@forecode/cli",
   "version": "2.0.0-alpha.0",
+  "description": "forecode: test, run locally and deploy services",
+  "license": "Apache-2.0",
   "type": "module",
-  "bin": { "forecode": "./bin/forecode.js" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/main.ts",
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "forecode": "./bin/forecode.js"
+  },
+  "dependencies": {
+    "@forecode/deploy": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "forecode": "./dist/bin.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/main.d.ts",
+        "default": "./dist/main.js"
+      }
+    }
+  }
 }

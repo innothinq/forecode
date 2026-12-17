@@ -7,7 +7,7 @@ import type { Ports } from "@forecode/core";
 import { identityAuthenticator } from "@forecode/auth";
 import { MemoryMail } from "@forecode/memory";
 import { testPorts } from "@forecode/runtime";
-import { createIdentity, defineIdentity, type Identity } from "./index";
+import { createIdentity, defineIdentity, type Identity } from "./index.ts";
 
 const REDIRECT = "http://localhost:9999/callback";
 

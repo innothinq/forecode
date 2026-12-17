@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConcurrencyError, ForbiddenError, RuleError, type Ports } from "@forecode/core";
 import { testPorts } from "@forecode/runtime";
-import { readings } from "../src/application/readings";
+import { readings } from "../src/application/readings.ts";
 
 // The same tests run in memory (`pnpm test`) and on PostgreSQL (`pnpm test:postgres`).
 const teacher = { id: "ayse", origin: "person" as const };

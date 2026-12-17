@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { memoryPorts } from "@forecode/memory";
 import { route } from "@forecode/next";
-import { readings } from "../src/application/readings";
+import { readings } from "../src/application/readings.ts";
 
 // What `app/api/readings/route.ts` and `app/api/readings/[id]/passages/route.ts` export in Next.js.
 const app = readings(memoryPorts());

@@ -1,5 +1,5 @@
-import { NotFoundError } from "./errors";
-import type { Actor, EventLog, NewEvent, StoredEvent, StreamRef } from "./event-log";
+import { NotFoundError } from "./errors.ts";
+import type { Actor, EventLog, NewEvent, StoredEvent, StreamRef } from "./event-log.ts";
 
 /**
  * An aggregate as a fold over its events. A use case loads it, decides new events from its state,

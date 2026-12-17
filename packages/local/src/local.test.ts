@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { storageSuite } from "@forecode/conformance";
 import { envSecrets } from "@forecode/core";
-import { FileSecrets, FileStorage, OutboxMail } from "./index";
+import { FileSecrets, FileStorage, OutboxMail } from "./index.ts";
 
 storageSuite("local folder", async () => {
   const dir = await mkdtemp(join(tmpdir(), "forecode-storage-"));

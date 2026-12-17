@@ -1,5 +1,5 @@
-import type { Store } from "./collection";
-import type { Actor, EventLog } from "./event-log";
+import type { Store } from "./collection.ts";
+import type { Actor, EventLog } from "./event-log.ts";
 
 /** Integration events between services (NATS JetStream in the cluster). */
 export interface EventBus {

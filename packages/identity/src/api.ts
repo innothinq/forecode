@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { ForbiddenError, type Caller } from "@forecode/core";
 import { defineApi, fn } from "@forecode/api";
-import type { IdentityConfig } from "./config";
-import type { People } from "./people";
-import type { Tokens } from "./tokens";
+import type { IdentityConfig } from "./config.ts";
+import type { People } from "./people.ts";
+import type { Tokens } from "./tokens.ts";
 
 /** What the admin views, the token page and the apps call; mapped to HTTP, MCP and the SDK by forecode. */
 export function identityApi(config: IdentityConfig, people: People, tokens: Tokens) {

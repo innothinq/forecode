@@ -1,6 +1,36 @@
 {
   "name": "@forecode/conformance",
   "version": "2.0.0-alpha.0",
+  "description": "The contract of every forecode port as a test suite",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/conformance"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "vitest": ">=3"
+  },
+  "dependencies": {
+    "@forecode/core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  }
 }

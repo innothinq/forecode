@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Ports } from "@forecode/core";
 import { defineApi, fn } from "@forecode/api";
-import { readings } from "./application/readings";
+import { readings } from "./application/readings.ts";
 
 /** The service's API: one place, mapped to HTTP, MCP and the SDK by forecode. */
 export function readingsApi(ports: Ports) {

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { defineCollection, ForbiddenError, NotFoundError, RuleError, type Actor, type Caller, type Ports } from "@forecode/core";
-import type { IdentityConfig } from "./config";
-import type { People } from "./people";
+import type { IdentityConfig } from "./config.ts";
+import type { People } from "./people.ts";
 
 /**
  * Personal tokens: a person makes one for one app and some scopes, for their AI. It is

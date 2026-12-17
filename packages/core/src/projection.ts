@@ -1,5 +1,5 @@
-import { defineCollection, type Store } from "./collection";
-import type { EventLog, StoredEvent } from "./event-log";
+import { defineCollection, type Store } from "./collection.ts";
+import type { EventLog, StoredEvent } from "./event-log.ts";
 
 /**
  * A projection turns events into a read model. Handlers run at least once per event, so they must be

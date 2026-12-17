@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Actor, type Ports } from "@forecode/core";
-import { defaultTexts, fill, type IdentityConfig } from "./config";
+import { defaultTexts, fill, type IdentityConfig } from "./config.ts";
 
 /** People, admission, roles and sign-in links. Every change is also an event. */
 

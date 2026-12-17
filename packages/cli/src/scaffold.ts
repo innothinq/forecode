@@ -50,7 +50,7 @@ export function create(state: ${Type} | undefined, title: string): ${Type}Event[
 }
 `,
     [`src/application/${name}.ts`]: `import { execute, load, type Actor, type Ports } from "@forecode/core";
-import { create, ${name.replace(/-/g, "_")}Model as model } from "../domain/${name}";
+import { create, ${name.replace(/-/g, "_")}Model as model } from "../domain/${name}.ts";
 
 export function ${name.replace(/-/g, "_")}(ports: Ports) {
   return {
@@ -65,7 +65,7 @@ export function ${name.replace(/-/g, "_")}(ports: Ports) {
 `,
     [`test/${name}.test.ts`]: `import { expect, it } from "vitest";
 import { testPorts } from "@forecode/runtime";
-import { ${name.replace(/-/g, "_")} } from "../src/application/${name}";
+import { ${name.replace(/-/g, "_")} } from "../src/application/${name}.ts";
 
 it("creates a ${name}", async () => {
   const ports = await testPorts();

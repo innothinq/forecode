@@ -54,7 +54,8 @@
       "@forecode/auth": [
         "./packages/auth/src/index.ts"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "examples/*/forecode.service.ts",

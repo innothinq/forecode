@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ForbiddenError, RuleError } from "@forecode/core";
 import { contract, createClient, handler, mcp } from "@forecode/api";
 import { memoryPorts } from "@forecode/memory";
-import { readingsApi, type ReadingsApi } from "../src/api";
+import { readingsApi, type ReadingsApi } from "../src/api.ts";
 
 const api = readingsApi(memoryPorts());
 const actor = async (request: Request) => {

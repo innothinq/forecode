@@ -141,6 +141,20 @@ const sdk = createClient<typeof api>(contract, { baseUrl, token });       // in 
 await sdk.readings.addPassage({ id, address: "essays/25/6b#3" });
 ```
 
+## Install
+
+```sh
+pnpm add @forecode/core @forecode/runtime @forecode/api
+pnpm add -D @forecode/cli
+```
+
+Node 22.18 or later. Packages are published as `2.0.0-alpha.N` under the npm tag `next` until v2 is stable.
+
+## Licence
+
+Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Contributions need the
+[Contributor License Agreement](CLA.md) once; see [CONTRIBUTING](CONTRIBUTING.md).
+
 ## Development
 
 ```sh
@@ -148,5 +162,6 @@ pnpm install
 pnpm test             # all tests, in memory and the PostgreSQL conformance on PGlite
 pnpm test:postgres    # the use-case tests on PGlite too
 pnpm typecheck
+pnpm build            # dist/ of every package (JavaScript and types)
 pnpm forecode help
 ```

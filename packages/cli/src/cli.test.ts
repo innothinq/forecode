@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { main } from "./main";
-import { newService } from "./scaffold";
+import { main } from "./main.ts";
+import { newService } from "./scaffold.ts";
 
 describe("forecode CLI", () => {
   let dir: string | undefined;

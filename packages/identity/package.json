@@ -1,6 +1,38 @@
 {
   "name": "@forecode/identity",
   "version": "2.0.0-alpha.0",
+  "description": "Sign-in by link: an OIDC issuer with admission, roles and personal tokens",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": "./src/index.ts"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innothinq/forecode.git",
+    "directory": "packages/identity"
+  },
+  "homepage": "https://github.com/innothinq/forecode#readme",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@forecode/core": "workspace:*",
+    "@forecode/api": "workspace:*",
+    "oidc-provider": "9.15.1",
+    "@types/oidc-provider": "9.15.0",
+    "jose": "6.2.19",
+    "zod": "3.24.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  }
 }

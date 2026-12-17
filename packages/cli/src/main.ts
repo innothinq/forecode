@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { newService } from "./scaffold";
+import { newService } from "./scaffold.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
 

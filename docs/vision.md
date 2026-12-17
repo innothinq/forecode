@@ -16,17 +16,17 @@ a message in Slack says it is live; an AI works on all of it through MCP.
 
 | | **forecode** (open source) | **forecode Platform** (commercial) |
 | --- | --- | --- |
-| What | the framework, the CLI, all adapters, the CI workflow | the UI and services for teams: specs and backlog, releases, canaries, flags, channels, identity, editor |
+| What | the framework, the CLI, the runtime adapters, the Kubernetes target, the CI workflow | the UI and services for teams: specs and backlog, releases, canaries, flags, channels, editor; the cloud targets (AWS, Azure, built on Pulumi) |
 | For | anyone who writes a service | teams and companies who release them together |
-| Licence | Apache-2.0 | free for individuals and small businesses; per developer for teams; enterprise self-hosted |
+| Licence | Apache-2.0, contributions under a CLA | free for individuals and businesses under 1 M revenue; per developer above; enterprise self-hosted; never opened later |
 | Runs | on the developer's machine, in any cluster, later AWS | as a service (forecode cloud) or self-hosted in the customer's cluster |
 
-Keeping every adapter open avoids open packages depending on closed ones, and every developer who uses
-forecode locally is a possible platform customer. **Open:** whether some adapters (DynamoDB, enterprise
-identity providers) become platform-only.
+Self-hosting on Kubernetes is open; what is paid is what is hard: the cloud targets and the platform
+for teams. Open packages never import licensed ones: cloud targets are plugins the open CLI loads.
+The CLA lets contributions to the open part be used in the commercial part.
 
-**Open:** the threshold of "small business" (PolyForm Small Business: under 100 people and 1 M USD
-revenue) and the price per developer; the commercial terms need a lawyer before money is taken.
+**Open:** the currency of the threshold, the price per developer, and the commercial licence text
+(by a lawyer, before money is taken; BSL does not fit, it must open after at most four years).
 
 ## The thread, from requirement to release
 
