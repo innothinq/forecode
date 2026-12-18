@@ -71,6 +71,11 @@ describe("kubernetes manifests", () => {
     expect(job.readinessProbe).toBeUndefined();
   });
 
+  it("rolls out in seconds without downtime: readiness every second, the new pod before the old one goes", () => {
+    expect(container.readinessProbe).toMatchObject({ periodSeconds: 1, failureThreshold: 3 });
+    expect(deployment.spec.strategy).toEqual({ type: "RollingUpdate", rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } });
+  });
+
   it("is one document for kubectl and Flux", () => {
     expect(JSON.parse(asList(manifests))).toMatchObject({ kind: "List", items: { length: 8 } });
   });

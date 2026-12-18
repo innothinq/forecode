@@ -59,7 +59,8 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
       requests: { cpu: service.resources?.cpu ?? "50m", memory: service.resources?.memory ?? "256Mi" },
       limits: { memory: service.resources?.memory ?? "256Mi" },
     },
-    readinessProbe: { httpGet: { path: service.health ?? "/api/health", port: "http" }, periodSeconds: 10 },
+    // Checked every second, so a rollout waits for no probe interval.
+    readinessProbe: { httpGet: { path: service.health ?? "/api/health", port: "http" }, periodSeconds: 1, failureThreshold: 3 },
     securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } },
   };
   const podSpec = {
@@ -78,6 +79,8 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
       metadata: meta(""),
       spec: {
         replicas: service.replicas ?? 1,
+        // The new pod is ready before the old one goes: no downtime, also with one replica.
+        strategy: { type: "RollingUpdate", rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } },
         selector: { matchLabels: { "app.kubernetes.io/name": name } },
         template: { metadata: { labels }, spec: { ...podSpec, containers: [container] } },
       },
