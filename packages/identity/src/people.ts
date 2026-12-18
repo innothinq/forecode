@@ -100,15 +100,19 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
     list: async (status: Status) => (await persons.find({ status }, { order: "desc" })).items.map((i) => i.value),
 
     /**
-     * Sends a sign-in link to an admitted person; an unknown address becomes a request (admins get a
-     * mail). The caller answers the same in every case, so nobody learns who is admitted.
+     * Sends a sign-in link to an admitted person (admins and allowed addresses are admitted at once);
+     * any other address becomes a request (admins get a mail). The caller answers the same in every
+     * case, so nobody learns who is admitted.
      */
     async requestLink(rawEmail: string, uid: string, client: string): Promise<"sent" | "requested" | "ignored"> {
       const email = normalizeEmail(rawEmail);
       if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
       if (!limiter.take(`email:${email}`, 5) || !limiter.take(`client:${client}`, 30)) return "ignored";
+      // Admins and allowed addresses are admitted at once, also when they asked before being listed.
+      const atOnce = allowed(email, [...(config.admission.allow ?? []), ...config.admission.admins]);
       let person = await this.get(email);
-      if (!person) person = await create(email, allowed(email, config.admission.allow) ? "admitted" : "requested");
+      if (!person) person = await create(email, atOnce ? "admitted" : "requested");
+      else if (person.status === "requested" && atOnce) person = await change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", { email });
       if (person.status === "requested") {
         if (limiter.take(`request:${email}`, 1)) {
           await ports.mail.send({

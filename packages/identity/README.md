@@ -15,7 +15,9 @@ await serveIdentity(await createPorts(), defineIdentity({
 }));
 ```
 
-Links are valid 15 minutes and once, sign in only by a button (mail scanners open links), and answer
+Admins and allowed addresses (`allow`: addresses, `@domain`s or `*`) are admitted on their first
+sign-in; any other address becomes a request that an admin admits or declines. Links are valid 15
+minutes and once, sign in only by a button (mail scanners open links), and answer
 unknown addresses like known ones. Personal tokens are for one app and some scopes, shown once, stored
 hashed, expiring and revocable. Secrets by name (`signing-keys`, `cookie-keys`, `mail-url`).
 

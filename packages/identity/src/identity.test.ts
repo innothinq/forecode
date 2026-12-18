@@ -148,6 +148,27 @@ describe("identity: OIDC with magic links", () => {
     expect(linkOf("yeni@example.com")).toMatch(`/interaction/${uid}/link/`);
   });
 
+  it("admits an admin on their first sign-in, also when their address already waits as a request", async () => {
+    // given an address that asked before it became an admin
+    expect(await identity.people.requestLink("chef@example.net", "u1", "atlas")).toBe("requested");
+    // when the identity service runs with that address among its admins
+    const again = await createIdentity(
+      ports,
+      defineIdentity({
+        issuer,
+        name: "Accounts",
+        mailFrom: "Accounts <no-reply@example.com>",
+        clients: [{ id: "atlas", redirectUris: [REDIRECT] }],
+        apps: { atlas: { roles: ["leser"], scopes: [] } },
+        admission: { allow: [], admins: ["admin@example.com", "Chef@example.net"] },
+      }),
+    );
+    // then the admin gets a link, and so does a new admin address
+    expect(await again.people.requestLink("chef@example.net", "u2", "atlas")).toBe("sent");
+    expect((await again.people.get("chef@example.net"))?.status).toBe("admitted");
+    expect(await again.people.requestLink("admin@example.com", "u3", "atlas")).toBe("sent");
+  });
+
   it("answers an unknown address the same, sends it nothing and tells the admins once", async () => {
     const browser = new Browser(issuer);
     const { uid } = await startSignIn(browser);
