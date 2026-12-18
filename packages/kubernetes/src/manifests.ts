@@ -107,7 +107,7 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
     },
   ];
   // A route per host, so the paths of one host never match on another.
-  for (const host of [...new Set(routes.map((r) => r.host))]) {
+  for (const host of new Set(routes.map((r) => r.host))) {
     manifests.push({
       apiVersion: "gateway.networking.k8s.io/v1",
       kind: "HTTPRoute",

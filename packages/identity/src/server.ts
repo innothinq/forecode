@@ -16,7 +16,7 @@ import { identityTokens, type Tokens } from "./tokens.ts";
  * is granted without asking.
  */
 export interface Identity {
-  handle(req: IncomingMessage, res: ServerResponse): Promise<void>;
+  handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   provider: Provider;
   people: People;
   tokens: Tokens;

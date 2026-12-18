@@ -61,7 +61,7 @@ describe("postgres: the event log is append-only", () => {
   it("migrates twice without error", async () => {
     const { sql, close } = await database();
     try {
-      await migrate(sql);
+      await expect(migrate(sql)).resolves.toBeUndefined();
     } finally {
       await close();
     }

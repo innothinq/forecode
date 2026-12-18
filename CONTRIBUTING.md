@@ -7,7 +7,11 @@ parts.
 
 ```sh
 pnpm install
-pnpm typecheck && pnpm test     # memory and PostgreSQL (PGlite), no Docker
+pnpm check            # lint, typecheck, test, build: memory and PostgreSQL (PGlite), no Docker
+pnpm check:changed    # the same, testing only what changed since origin/main
 ```
+
+The toolchain is native: TypeScript 7 (`tsc`) type-checks and builds, oxlint lints with types
+(through tsgolint). Pull requests test what changed; `main` runs everything.
 
 Every port has a conformance suite: a new adapter passes it unchanged.

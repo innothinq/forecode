@@ -254,7 +254,7 @@ export interface ClientOptions {
  */
 export function createClient<A extends Api>(operations: Operation[], options: ClientOptions): Client<A> {
   const send = options.fetch ?? ((request: Request) => fetch(request));
-  const client: Record<string, Record<string, (input: Record<string, unknown>) => Promise<unknown>>> = {};
+  const client: Record<string, Record<string, (input?: Record<string, unknown>) => Promise<unknown>>> = {};
   for (const op of operations) {
     (client[op.service] ??= {})[op.name] = async (input = {}) => {
       const rest = { ...input };

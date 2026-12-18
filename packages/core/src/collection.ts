@@ -123,7 +123,7 @@ export function checkItem(def: CollectionDef<unknown>, item: unknown): void {
   for (const { field, type } of columnsOf(def)) {
     const value = record[field];
     if (value === undefined || value === null) {
-      if ((def.key as readonly string[]).includes(field)) throw new Error(`${def.name}: key field "${field}" is missing`);
+      if ((def.key as readonly string[]).includes(field)) throw new Error(`${def.name}: key field "${String(field)}" is missing`);
       continue;
     }
     const actual = typeof value === "string" ? "text" : typeof value;
@@ -138,7 +138,7 @@ export function keyOf(def: CollectionDef<unknown>, key: unknown): Scalar[] {
   const record = key as Record<string, unknown>;
   return def.key.map((field) => {
     const value = record[field as string];
-    if (value === undefined || value === null) throw new Error(`${def.name}: key field "${field}" is missing`);
+    if (value === undefined || value === null) throw new Error(`${def.name}: key field "${String(field)}" is missing`);
     return value as Scalar;
   });
 }

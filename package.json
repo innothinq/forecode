@@ -8,7 +8,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "forecode": "tsx packages/cli/src/main.ts",
     "build": "node scripts/build.mjs",
-    "test:local": "FORECODE_ADAPTER=local vitest run"
+    "test:local": "FORECODE_ADAPTER=local vitest run",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json --deny-warnings .",
+    "test:changed": "vitest run --changed ${FORECODE_BASE:-origin/main}",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check:changed": "pnpm lint && pnpm typecheck && pnpm test:changed"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17",
@@ -18,9 +22,11 @@
     "jose": "6.2.19",
     "nodemailer": "10.6.1",
     "oidc-provider": "9.15.1",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "postgres": "3.4.5",
     "tsx": "4.19.2",
-    "typescript": "5.7.3",
+    "typescript": "7.1.2",
     "vitest": "3.0.5",
     "zod": "3.24.1",
     "zod-to-json-schema": "3.24.6"

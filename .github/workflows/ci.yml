@@ -18,13 +18,23 @@ jobs:
       FORECODE_TEST_DATABASE_URL: postgres://postgres:pw@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          # pull requests test only what changed since their base
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm test:local
+      - if: github.event_name == 'pull_request'
+        run: pnpm test:changed
+        env:
+          FORECODE_BASE: origin/${{ github.base_ref }}
+      - if: github.event_name != 'pull_request'
+        run: pnpm test
+      - if: github.event_name != 'pull_request'
+        run: pnpm test:local
       - run: pnpm build
