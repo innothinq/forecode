@@ -1,7 +1,7 @@
 {
   "name": "@forecode/runtime",
   "version": "2.0.0-alpha.3",
-  "description": "Picks the adapter (memory, local, kubernetes, \u2026) for where a forecode service runs",
+  "description": "Picks the adapter (memory, local, kubernetes, …) for where a forecode service runs, and serves its runtime API to the platform",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -22,7 +22,9 @@
     "@forecode/core": "workspace:*",
     "@forecode/memory": "workspace:*",
     "@forecode/local": "workspace:*",
-    "@forecode/kubernetes": "workspace:*"
+    "@forecode/kubernetes": "workspace:*",
+    "@forecode/api": "workspace:*",
+    "zod": "3.24.1"
   },
   "publishConfig": {
     "access": "public",

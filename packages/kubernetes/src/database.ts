@@ -89,6 +89,8 @@ export async function migrate(sql: SqlClient): Promise<void> {
       at timestamptz not null default now(),
       unique (stream_type, stream_id, version)
     )`);
+  // The log by type, newest first (`readBack`).
+  await sql.query(`create index if not exists fc_event_by_type on fc_event (type, position)`);
   await sql.query(`
     create or replace function fc_event_append_only() returns trigger language plpgsql as $$
     begin raise exception 'fc_event is append-only'; end $$`);
@@ -251,6 +253,33 @@ class PostgresCollection implements Collection<unknown> {
     };
   }
 
+  async scan(options: { limit?: number; after?: string } = {}): Promise<Page<unknown>> {
+    await this.ready;
+    const keys = this.def.key as readonly string[];
+    const limit = options.limit ?? 100;
+    const col = (f: string) => q(columnName(f));
+    const params: unknown[] = [];
+    let text = `select data, version from ${this.table}`;
+    if (options.after) {
+      const after = decodeCursor(options.after, keys.length);
+      text += ` where (${keys.map(col).join(", ")}) > (${keys.map((f, i) => `$${params.push(after[i])}::${CAST[this.types[f]!]}`).join(", ")})`;
+    }
+    text += ` order by ${keys.map(col).join(", ")} limit ${limit + 1}`;
+    const rows = await this.sql.query<{ data: Record<string, Scalar>; version: number }>(text, params);
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map((r) => ({ value: r.data, version: r.version })),
+      next: rows.length > limit && last ? encodeCursor(keyOf(this.def, last.data)) : undefined,
+    };
+  }
+
+  async count(): Promise<number> {
+    await this.ready;
+    const [row] = await this.sql.query<{ n: string | number }>(`select count(*) as n from ${this.table}`);
+    return Number(row?.n ?? 0);
+  }
+
   private async lock(tx: SqlClient, key: unknown): Promise<number> {
     const params: unknown[] = [];
     const [row] = await tx.query<{ version: number }>(`select version from ${this.table} where ${this.whereKey(key, params)} for update`, params);
@@ -347,5 +376,14 @@ export class PostgresEventLog implements EventLog {
       options.limit ?? 500,
     ]);
     return rows.map(toEvent);
+  }
+
+  async readBack(options: { before?: number; limit?: number; type?: string; stream?: StreamRef } = {}): Promise<StoredEvent[]> {
+    const params: unknown[] = [options.before ?? Number.MAX_SAFE_INTEGER];
+    let text = `select * from fc_event where position < $1`;
+    if (options.type) text += ` and type = $${params.push(options.type)}`;
+    if (options.stream) text += ` and stream_type = $${params.push(options.stream.type)} and stream_id = $${params.push(options.stream.id)}`;
+    text += ` order by position desc limit $${params.push(options.limit ?? 50)}`;
+    return (await this.sql.query<EventRow>(text, params)).map(toEvent);
   }
 }

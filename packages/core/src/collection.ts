@@ -92,6 +92,10 @@ export interface Collection<T> {
    * in the order of the index (or the second key field), then by key.
    */
   find(where: Partial<T>, options?: FindOptions): Promise<Page<T>>;
+  /** Every item in the order of the key, page by page: for inspection and migrations, not for the domain. */
+  scan(options?: { limit?: number; after?: string }): Promise<Page<T>>;
+  /** How many items there are. */
+  count(): Promise<number>;
 }
 
 export interface Store {

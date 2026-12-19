@@ -50,6 +50,8 @@ export interface EventLog {
   readStream(stream: StreamRef, options?: { fromVersion?: number; toVersion?: number }): Promise<StoredEvent[]>;
   /** Events after a global position, in order. */
   readAll(options?: { after?: number; limit?: number }): Promise<StoredEvent[]>;
+  /** Events from the newest back, before a global position, of one type or one stream: for inspection, not projections. */
+  readBack(options?: { before?: number; limit?: number; type?: string; stream?: StreamRef }): Promise<StoredEvent[]>;
 }
 
 /** The part of a caller an event keeps. */

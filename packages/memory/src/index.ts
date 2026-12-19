@@ -102,6 +102,24 @@ class MemoryCollection implements Collection<unknown> {
       next: rows.length > limit ? encodeCursor(page[page.length - 1]!.at) : undefined,
     };
   }
+
+  async scan(options: { limit?: number; after?: string } = {}): Promise<Page<unknown>> {
+    let rows = [...this.table.values()].map((row) => ({ row, at: keyOf(this.def, row.value) })).sort((a, b) => compareRows(a.at, b.at));
+    if (options.after) {
+      const after = decodeCursor(options.after, this.def.key.length);
+      rows = rows.filter((r) => compareRows(r.at, after) > 0);
+    }
+    const limit = options.limit ?? 100;
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map((r) => ({ value: structuredClone(r.row.value), version: r.row.version })),
+      next: rows.length > limit ? encodeCursor(page[page.length - 1]!.at) : undefined,
+    };
+  }
+
+  async count(): Promise<number> {
+    return this.table.size;
+  }
 }
 
 function check(target: string, options: WriteOptions, current: number) {
@@ -152,6 +170,14 @@ export class MemoryEventLog implements EventLog {
   async readAll(options: { after?: number; limit?: number } = {}): Promise<StoredEvent[]> {
     const after = options.after ?? 0;
     return structuredClone(this.events.slice(after, after + (options.limit ?? 500)));
+  }
+
+  async readBack(options: { before?: number; limit?: number; type?: string; stream?: StreamRef } = {}): Promise<StoredEvent[]> {
+    const before = options.before ?? Number.MAX_SAFE_INTEGER;
+    const matching = this.events.filter(
+      (e) => e.position < before && (!options.type || e.type === options.type) && (!options.stream || streamName(e.stream) === streamName(options.stream)),
+    );
+    return structuredClone(matching.reverse().slice(0, options.limit ?? 50));
   }
 }
 

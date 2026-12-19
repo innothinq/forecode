@@ -47,6 +47,16 @@ describe("API mapping", () => {
     expect((await http(new Request(`http://local/api/nothing`))).status).toBe(404);
   });
 
+  it("tells an observer of every call: how long it took, and whether it failed (a refusal does not)", async () => {
+    const calls: string[] = [];
+    const observed = handler(api, { actor, observe: ({ operation, ms, failed }) => calls.push(`${operation.tool} ${failed} ${ms >= 0}`) });
+    const send = (path: string, body: unknown) =>
+      observed(new Request(`http://local${path}`, { method: "POST", headers: { authorization: "Bearer ayse" }, body: JSON.stringify(body) }));
+    expect((await send("/api/readings", { title: "Observed" })).status).toBe(201);
+    expect((await send("/api/readings", { title: 7 })).status).toBe(400);
+    expect(calls).toEqual(["readings_create false true", "readings_create false true"]);
+  });
+
   it("serves the same functions as MCP tools for a personal AI", async () => {
     const server = mcp(api, { name: "readings", actor });
     const rpc = async (method: string, params?: unknown) =>

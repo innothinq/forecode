@@ -152,6 +152,23 @@ export function storeSuite(name: string, factory: Factory<Store>) {
         expect(await suras({ range: { gte: 20 } })).toEqual([3, 4, 1]);
       }));
 
+    it("scans every item in the order of the key, page by page, and counts them", () =>
+      using(factory, async (store) => {
+        const c = store.collection(verses);
+        expect(await c.count()).toBe(0);
+        for (const [sura, n] of [[2, 1], [1, 2], [1, 1], [10, 1]] as const) await c.put(verse(sura, n));
+        expect(await c.count()).toBe(4);
+        const keys: string[] = [];
+        let after: string | undefined;
+        do {
+          const page = await c.scan({ limit: 3, after });
+          keys.push(...page.items.map((i) => `${i.value.sura}:${i.value.verse}`));
+          after = page.next;
+        } while (after);
+        expect(keys).toEqual(["1:1", "1:2", "2:1", "10:1"]);
+        expect((await c.scan()).items[0]).toMatchObject({ value: { text: "1:1" }, version: 1 });
+      }));
+
     it("finds only by declared fields", () =>
       using(factory, async (store) => {
         const c = store.collection(verses);
@@ -219,6 +236,20 @@ export function eventLogSuite(name: string, factory: Factory<EventLog>) {
         const all = await log.readAll();
         expect(all.map((e) => e.type)).toEqual(["e1", "e2", "e3", "f1"]);
         expect((await log.readAll({ after: all[1]!.position, limit: 1 })).map((e) => e.type)).toEqual(["e3"]);
+      }));
+
+    it("reads back from the newest, page by page, by type or by stream", () =>
+      using(factory, async (log) => {
+        await log.append(reading("a"), [ev("created"), ev("renamed")], { expectedVersion: 0 });
+        await log.append(reading("b"), [ev("created")], { expectedVersion: 0 });
+        await log.append(reading("a"), [ev("renamed")], { expectedVersion: 2 });
+        const label = (events: { stream: { id: string }; type: string }[]) => events.map((e) => `${e.stream.id}:${e.type}`);
+        const newest = await log.readBack({ limit: 3 });
+        expect(label(newest)).toEqual(["a:renamed", "b:created", "a:renamed"]);
+        expect(label(await log.readBack({ before: newest[2]!.position }))).toEqual(["a:created"]);
+        expect(label(await log.readBack({ type: "created" }))).toEqual(["b:created", "a:created"]);
+        expect(label(await log.readBack({ stream: reading("a"), limit: 2 }))).toEqual(["a:renamed", "a:renamed"]);
+        expect(await log.readBack({ type: "nothing" })).toEqual([]);
       }));
   });
 }

@@ -115,6 +115,25 @@ export function contract(api: Api): Operation[] {
 export interface ServeOptions {
   /** Who calls, from a session or a token; undefined means anonymous. */
   actor?: (request: Request) => Promise<Actor | undefined>;
+  /** Told of every call of a function once it is answered: how long it took and whether it failed (the runtime's metrics). */
+  observe?: (call: { operation: Operation; ms: number; failed: boolean }) => void;
+}
+
+/** Runs a call and tells `observe` about it; a refusal of the domain counts as an answer, not a failure. */
+async function observed<T>(options: ServeOptions, operation: Operation, call: () => Promise<T>): Promise<T> {
+  if (!options.observe) return call();
+  const started = performance.now();
+  let failed = true;
+  try {
+    const result = await call();
+    failed = false;
+    return result;
+  } catch (error) {
+    failed = !(error instanceof RuleError || error instanceof ForbiddenError || error instanceof NotFoundError || error instanceof z.ZodError);
+    throw error;
+  } finally {
+    options.observe({ operation, ms: performance.now() - started, failed });
+  }
 }
 
 const json = (status: number, body: unknown) =>
@@ -156,8 +175,7 @@ export function handler(api: Api, options: ServeOptions = {}): (request: Request
 async function invoke(f: Fn, op: Operation, raw: unknown, request: Request, options: ServeOptions): Promise<Response> {
   const actor = await options.actor?.(request);
   if (!actor && !op.public) return json(401, { error: "unauthenticated", message: "Bitte anmelden." });
-  const input = f.input.parse(raw);
-  const output = await f.handle(input, { actor, request });
+  const output = await observed(options, op, () => f.handle(f.input.parse(raw), { actor, request }));
   return output === undefined ? new Response(null, { status: 204 }) : json(op.status, output);
 }
 
@@ -209,7 +227,7 @@ export function mcp(api: Api, options: ServeOptions & { name: string; version?: 
         if (!actor && !op.public) return json(401, { jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Bitte anmelden." } });
         try {
           const f = api[op.service]![op.name]!;
-          const output = await f.handle(f.input.parse(message.params?.arguments ?? {}), { actor, request });
+          const output = await observed(options, op, () => f.handle(f.input.parse(message.params?.arguments ?? {}), { actor, request }));
           const content = [{ type: "text", text: output === undefined ? "OK" : JSON.stringify(output) }];
           return reply(output !== null && typeof output === "object" && !Array.isArray(output) ? { content, structuredContent: output } : { content });
         } catch (error) {

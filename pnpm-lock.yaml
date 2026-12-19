@@ -162,6 +162,9 @@ importers:
 
   packages/runtime:
     dependencies:
+      '@forecode/api':
+        specifier: workspace:*
+        version: link:../api
       '@forecode/core':
         specifier: workspace:*
         version: link:../core
@@ -174,6 +177,9 @@ importers:
       '@forecode/memory':
         specifier: workspace:*
         version: link:../memory
+      zod:
+        specifier: 3.24.1
+        version: 3.24.1
 
 packages:
 

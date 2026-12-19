@@ -48,3 +48,7 @@ export async function testPorts(): Promise<Ports> {
   if (adapter === "local") return (await import("@forecode/local")).createPorts({ dataDir: false });
   throw new Error(`tests run on memory or local, not on ${adapter}`);
 }
+
+export * from "./read-models.ts";
+export * from "./tokens.ts";
+export * from "./runtime-api.ts";
