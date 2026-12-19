@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { connect, loadSettings, runtimeUrl, saveSettings } from "./connect.ts";
 import { main } from "./main.ts";
 import { newService } from "./scaffold.ts";
 
@@ -31,6 +32,41 @@ describe("forecode CLI", () => {
     } finally {
       out.mockRestore();
     }
+  });
+
+  it("connects a service to the platform with what it says of itself, and keeps the settings", async () => {
+    const service = { name: "readings", routes: ["example.org/readings"], uses: {} };
+    expect(runtimeUrl(service)).toBe("https://example.org/readings/_forecode/runtime");
+    const sent: { url: string; auth: string | null; body: unknown }[] = [];
+    const platform = (async (url: string, init: RequestInit) => {
+      sent.push({ url, auth: new Headers(init.headers).get("authorization"), body: JSON.parse(init.body as string) });
+      return Response.json({ id: "dep-7" });
+    }) as typeof fetch;
+    const result = await connect({ service, platform: "https://forecode.dev/app", product: "p-1", environment: "staging", cluster: "aws", token: "fcd_x", fetch: platform });
+    expect(sent).toEqual([
+      {
+        url: "https://forecode.dev/api/deployments/connect",
+        auth: "Bearer fcd_x",
+        body: { productId: "p-1", name: "readings", environment: "staging", cluster: "aws", url: "https://example.org/readings/_forecode/runtime" },
+      },
+    ]);
+    expect(result).toEqual({ id: "dep-7", settings: { FORECODE_DEPLOYMENT: "dep-7", FORECODE_PLATFORM: "https://forecode.dev" } });
+
+    dir = await mkdtemp(join(tmpdir(), "forecode-"));
+    await saveSettings(dir, "staging", result.settings);
+    expect(await loadSettings(dir, "staging")).toEqual(result.settings);
+    expect(await loadSettings(dir, "production")).toEqual({});
+  });
+
+  it("tells why the platform refused a connection", async () => {
+    const service = { name: "readings", routes: ["readings.example.com"], uses: {} };
+    const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as unknown as typeof fetch;
+    const options = { service, platform: "https://forecode.dev", product: "p-1", environment: "staging" as const, cluster: "kubernetes" as const, token: "t" };
+    await expect(connect({ ...options, fetch: answer(401, {}) })).rejects.toThrow(/make one with the write scope under AI & MCP/);
+    await expect(connect({ ...options, fetch: answer(422, { error: "deployment.taken", message: "This service is connected in this environment already." }) })).rejects.toThrow(
+      /connected in this environment already/,
+    );
+    await expect(connect({ ...options, environment: "qa" as never })).rejects.toThrow(/--environment: one of production, staging, preview/);
   });
 
   it("prints help for an unknown command", async () => {

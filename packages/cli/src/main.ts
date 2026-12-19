@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { connect, loadSettings, saveSettings, type Cluster, type Environment } from "./connect.ts";
 import { newService } from "./scaffold.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
@@ -13,6 +14,9 @@ const HELP = `forecode: write the domain, forecode does the rest
   forecode new <name>                         a new service: domain, application, tests, forecode.service.ts
   forecode manifests --image <ref> [--out f]  what the target needs, from forecode.service.ts
   forecode deploy --image <ref> [--apply]     to the target (kubernetes: kubectl; a dry run without --apply)
+  forecode connect --product <id> [--environment staging] [--cluster kubernetes] [--platform https://forecode.dev]
+                                              registers this service with the platform (token: FORECODE_TOKEN);
+                                              manifests --environment <env> then carry its settings
 `;
 
 function flag(args: string[], name: string): boolean {
@@ -47,8 +51,11 @@ async function manifests(args: string[]): Promise<string> {
   const file = resolve(option(args, "--service") ?? "forecode.service.ts");
   if (!existsSync(file)) throw new Error(`${file} not found; run this in a service or pass --service`);
   const { default: service } = await import(pathToFileURL(file).href);
+  // A connected environment carries the platform's settings (forecode connect).
+  const environment = option(args, "--environment");
+  const settings = environment ? await loadSettings(dirname(file), environment) : {};
   const { kubernetesManifests, asList } = await import("@forecode/kubernetes");
-  return asList(kubernetesManifests(service, { image, imagePullSecret: option(args, "--pull-secret") }));
+  return asList(kubernetesManifests({ ...service, env: { ...service.env, ...settings } }, { image, imagePullSecret: option(args, "--pull-secret") }));
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -89,6 +96,31 @@ export async function main(argv: string[]): Promise<number> {
       const apply = flag(args, "--apply");
       const text = await manifests(args);
       return run("kubectl", ["apply", ...(apply ? [] : ["--dry-run=server"]), "-f", "-"], {}, text);
+    }
+    case "connect": {
+      const product = option(args, "--product");
+      if (!product) throw new Error("--product <id> is required: the product's ID on the platform (Hosting shows the command)");
+      const token = process.env.FORECODE_TOKEN;
+      if (!token) throw new Error("FORECODE_TOKEN is not set: a personal token with the write scope (AI & MCP)");
+      const file = resolve(option(args, "--service") ?? "forecode.service.ts");
+      if (!existsSync(file)) throw new Error(`${file} not found; run this in a service or pass --service`);
+      const { default: service } = await import(pathToFileURL(file).href);
+      const environment = (option(args, "--environment") ?? "staging") as Environment;
+      const url = option(args, "--url");
+      const { id, settings } = await connect({
+        service,
+        platform: option(args, "--platform") ?? process.env.FORECODE_PLATFORM ?? "https://forecode.dev",
+        product,
+        environment,
+        cluster: (option(args, "--cluster") ?? "kubernetes") as Cluster,
+        token,
+        ...(url ? { url } : {}),
+      });
+      const saved = await saveSettings(dirname(file), environment, settings);
+      console.log(`Connected ${service.name} (${environment}) as ${id}. Settings in ${saved}:`);
+      for (const [key, value] of Object.entries(settings)) console.log(`  ${key}=${value}`);
+      console.log(`forecode manifests --environment ${environment} and forecode deploy --environment ${environment} carry them.`);
+      return 0;
     }
     default:
       process.stdout.write(HELP);
