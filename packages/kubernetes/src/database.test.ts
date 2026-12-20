@@ -21,14 +21,17 @@ eventLogSuite("postgres (pglite)", async () => {
 });
 
 // Against a real server too, when one is given (concurrent writers, the driver of the cluster):
-// FORECODE_TEST_DATABASE_URL=postgres://… pnpm test. Each test gets a schema of its own.
+// FORECODE_TEST_DATABASE_URL=postgres://… pnpm test. Each test gets a schema of its own; with
+// FORECODE_TEST_CITUS=1 a distributed one, as a workspace has on Citus (schema-based sharding).
 const server = process.env.FORECODE_TEST_DATABASE_URL;
+const citus = process.env.FORECODE_TEST_CITUS === "1";
 if (server) {
   const { default: postgres } = await import("postgres");
   const real = async () => {
     const schema = `t_${Math.random().toString(36).slice(2, 10)}`;
     const admin = postgres(server, { max: 1, onnotice: () => {} });
     await admin.unsafe(`create schema ${schema}`);
+    if (citus) await admin.unsafe(`select citus_schema_distribute('${schema}')`);
     await admin.end();
     const client = postgres(server, { max: 4, onnotice: () => {}, connection: { search_path: schema } });
     const sql = fromPostgresJs(client as never);
@@ -44,6 +47,58 @@ if (server) {
     return { subject: new PostgresEventLog(sql), close };
   });
 }
+
+describe.skipIf(!server)("postgres (server): services in schemas of their own", () => {
+  it("append without waiting for each other", async () => {
+    const { default: postgres } = await import("postgres");
+    const schemas = ["a", "b"].map((s) => `t_${s}${Math.random().toString(36).slice(2, 8)}`);
+    const admin = postgres(server!, { max: 1, onnotice: () => {} });
+    const clients = schemas.map((schema) => postgres(server!, { max: 2, onnotice: () => {}, connection: { search_path: schema } }));
+    try {
+      for (const schema of schemas) {
+        await admin.unsafe(`create schema ${schema}`);
+        if (citus) await admin.unsafe(`select citus_schema_distribute('${schema}')`);
+      }
+      const [a, b] = clients.map((c) => fromPostgresJs(c as never));
+      for (const sql of [a!, b!]) await migrate(sql);
+      // b's append stops inside its transaction, after it took its lock
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const taken = new Promise<void>((resolve) => (locked = resolve));
+      const pausing = {
+        query: b!.query.bind(b),
+        transaction: <T>(fn: (tx: typeof b) => Promise<T>) =>
+          b!.transaction((tx) =>
+            fn({
+              ...tx,
+              query: async (text: string, params?: unknown[]) => {
+                const rows = await tx.query(text, params);
+                if (text.includes("pg_advisory_xact_lock")) {
+                  locked();
+                  await held;
+                }
+                return rows as never;
+              },
+            } as never),
+          ),
+      };
+      const waiting = new PostgresEventLog(pausing as never).append({ type: "reading", id: "1" }, [{ type: "created", payload: {} }], { expectedVersion: 0 });
+      await taken;
+      const appended = await Promise.race([
+        new PostgresEventLog(a!).append({ type: "reading", id: "1" }, [{ type: "created", payload: {} }], { expectedVersion: 0 }).then(() => "appended"),
+        new Promise((resolve) => setTimeout(() => resolve("waited"), 3000)),
+      ]);
+      release();
+      await waiting;
+      expect(appended).toBe("appended");
+    } finally {
+      for (const c of clients) await c.end();
+      for (const schema of schemas) await admin.unsafe(`drop schema if exists ${schema} cascade`);
+      await admin.end();
+    }
+  });
+});
 
 describe("postgres: the event log is append-only", () => {
   it("refuses UPDATE, DELETE and TRUNCATE", async () => {

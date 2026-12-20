@@ -132,8 +132,8 @@ async function createTable(sql: SqlClient, def: CollectionDef<unknown>): Promise
   const keys = def.key as readonly string[];
   const table = q(def.name);
   await sql.transaction(async (tx) => {
-    // Replicas starting together create the table once.
-    await tx.query(`select pg_advisory_xact_lock(hashtext($1))`, [`forecode:${def.name}`]);
+    // Replicas starting together create the table once; services in other schemas do not wait.
+    await tx.query(`select pg_advisory_xact_lock(hashtext(current_schema() || $1))`, [`:forecode:${def.name}`]);
     const keyColumns = columns.filter((c) => keys.includes(c.field));
     await tx.query(
       `create table if not exists ${table} (${keyColumns.map((c) => `${q(columnName(c.field))} ${SQL_TYPE[c.type]} not null`).join(", ")},
@@ -326,8 +326,10 @@ export class PostgresEventLog implements EventLog {
   async append(stream: StreamRef, events: NewEvent[], options: AppendOptions): Promise<StoredEvent[]> {
     try {
       return await this.sql.transaction(async (tx) => {
-        // Appends are serialized, so positions commit in order and a reader never skips one.
-        await tx.query(`select pg_advisory_xact_lock(hashtext('fc_event'))`);
+        // Appends are serialized, so positions commit in order and a reader never skips one. Per
+        // schema: services sharing a database in schemas of their own (a workspace each on Citus)
+        // never wait for each other. In public the key stays the one before, for rolling updates.
+        await tx.query(`select pg_advisory_xact_lock(hashtext(case current_schema() when 'public' then 'fc_event' else current_schema() || '.fc_event' end))`);
         const [row] = await tx.query<{ version: number }>(
           `select coalesce(max(version), 0)::int as version from fc_event where stream_type = $1 and stream_id = $2`,
           [stream.type, stream.id],
