@@ -15,13 +15,13 @@ const schema = z
     clients: z
       .array(z.object({ id: z.string().min(1), redirectUris: names.min(1), postLogoutRedirectUris: names.optional(), secret: z.string().min(1).optional() }).strict())
       .default([]),
-    apps: z.record(z.object({ roles: names, scopes: names.optional() }).strict()).optional(),
+    apps: z.record(z.string(), z.object({ roles: names, scopes: names.optional() }).strict()).optional(),
     tokenPrefix: z.string().regex(/^[a-z]{2,8}$/).optional(),
     admission: z.object({ allow: names.optional(), admins: names.min(1, "at least one admin") }).strict(),
     secrets: z.object({ signingKeys: z.string().min(1).optional(), cookieKeys: z.string().min(1).optional() }).strict().optional(),
     linkMinutes: z.number().int().positive().optional(),
     sessionDays: z.number().int().positive().optional(),
-    texts: z.record(z.string()).optional(),
+    texts: z.record(z.string(), z.string()).optional(),
     production: z.boolean().optional(),
   })
   .strict();

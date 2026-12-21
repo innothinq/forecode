@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ForbiddenError, RuleError } from "@forecode/core";
-import { contract, createClient, handler, mcp } from "@forecode/api";
+import { z } from "zod";
+import { contract, createClient, defineApi, fn, handler, mcp } from "@forecode/api";
 import { memoryPorts } from "@forecode/memory";
 import { readingsApi, type ReadingsApi } from "../src/api.ts";
 
@@ -82,5 +83,28 @@ describe("API mapping", () => {
 
     const history = (await rpc("tools/call", { name: "readings_history", arguments: { id } })).result;
     expect(JSON.parse(history.content[0].text).map((h: any) => h.actor.origin)).toEqual(["ai", "ai"]);
+  });
+
+  it("reads a query string by the input's types: numbers, booleans and lists", async () => {
+    const seen: unknown[] = [];
+    const probe = defineApi({
+      books: {
+        search: fn({
+          description: "Echoes its input.",
+          input: z.object({ query: z.string(), limit: z.number().int().default(10), exact: z.boolean().default(false), works: z.array(z.string()).optional() }),
+          handle: async (input) => (seen.push(input), input),
+        }),
+      },
+    });
+    const get = (query: string) => handler(probe, { actor })(new Request(`http://local/api/books/search?${query}`, { headers: { authorization: "Bearer ayse" } }));
+    expect((await get("query=iman&limit=5&exact=true&works=sozler,lemalar")).status).toBe(200);
+    expect((await get("query=007&works=sozler&works=mektubat")).status).toBe(200);
+    expect((await get(`query=x&works=${encodeURIComponent('["sualar"]')}`)).status).toBe(200);
+    expect(await (await get("query=x&limit=many")).json()).toMatchObject({ error: "invalid_input" });
+    expect(seen).toEqual([
+      { query: "iman", limit: 5, exact: true, works: ["sozler", "lemalar"] },
+      { query: "007", limit: 10, exact: false, works: ["sozler", "mektubat"] },
+      { query: "x", limit: 10, exact: false, works: ["sualar"] },
+    ]);
   });
 });
