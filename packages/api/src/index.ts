@@ -1,5 +1,4 @@
-import { z, type ZodTypeAny } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import { ForbiddenError, NotFoundError, RuleError, type Actor } from "@forecode/core";
 import { toResponse } from "@forecode/next";
 
@@ -32,7 +31,7 @@ export interface Context {
   platform?: boolean;
 }
 
-export interface Fn<S extends ZodTypeAny = ZodTypeAny, O = unknown> {
+export interface Fn<S extends z.ZodType = z.ZodType, O = unknown> {
   readonly description: string;
   readonly input: S;
   readonly handle: (input: z.output<S>, context: Context) => Promise<O>;
@@ -45,7 +44,7 @@ export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any input schema and output
 export type Api = Record<string, Record<string, Fn<any, any>>>;
 
-export function fn<S extends ZodTypeAny, O>(def: Fn<S, O>): Fn<S, O> {
+export function fn<S extends z.ZodType, O>(def: Fn<S, O>): Fn<S, O> {
   return def;
 }
 
@@ -82,7 +81,9 @@ const READ = /^(get|list|find|search|mine|history|count)([A-Z]|$)/;
 const REMOVE = /^(delete|remove)([A-Z]|$)/;
 
 export function mapping(service: string, name: string, f: Fn): Operation {
-  const keys = f.input instanceof z.ZodObject ? Object.keys(f.input.shape as object) : [];
+  // By shape, not instanceof: a service may bring its own copy of zod.
+  const shape = (f.input as { shape?: object }).shape;
+  const keys = shape && typeof shape === "object" ? Object.keys(shape) : [];
   const base = `/api/${kebab(service)}`;
   const withId = keys.includes("id") ? `${base}/{id}` : base;
   const read = READ.test(name);
@@ -94,7 +95,7 @@ export function mapping(service: string, name: string, f: Fn): Operation {
   else path = `${withId}/${kebab(name)}`;
   method = f.http?.method ?? method;
   path = f.http?.path ?? path;
-  const schema = zodToJsonSchema(f.input, { target: "jsonSchema7", $refStrategy: "none" }) as Record<string, unknown>;
+  const schema = z.toJSONSchema(f.input, { target: "draft-7", io: "input", unrepresentable: "any" }) as Record<string, unknown>;
   delete schema.$schema;
   return {
     service,
@@ -151,6 +152,40 @@ function compile(path: string) {
   return { regex: new RegExp(`^${source}/?$`), names };
 }
 
+type Property = { type?: string | string[]; items?: Property };
+
+/**
+ * A query string as the input's types say: `limit=5` a number, `exact=false` a boolean, `works=a,b`,
+ * `works=a&works=b` or `works=["a","b"]` (as the client sends it) an array. Anything else stays text.
+ */
+function fromQuery(params: URLSearchParams, schema: Record<string, unknown>): Record<string, unknown> {
+  const properties = (schema.properties ?? {}) as Record<string, Property>;
+  const typeOf = (p: Property | undefined) => [p?.type ?? []].flat().find((t) => t !== "null");
+  const value = (text: string, p: Property | undefined): unknown => {
+    const type = typeOf(p);
+    if ((type === "number" || type === "integer") && text.trim() !== "" && !Number.isNaN(Number(text))) return Number(text);
+    if (type === "boolean" && (text === "true" || text === "false")) return text === "true";
+    return text;
+  };
+  const list = (texts: string[], p: Property | undefined): unknown => {
+    if (texts.length === 1 && texts[0]!.startsWith("[")) {
+      try {
+        return JSON.parse(texts[0]!);
+      } catch {
+        // not JSON: a value that starts with "["
+      }
+    }
+    return texts.flatMap((v) => v.split(",")).filter(Boolean).map((v) => value(v, p?.items));
+  };
+  const raw: Record<string, unknown> = {};
+  for (const key of new Set(params.keys())) {
+    const p = properties[key];
+    const all = params.getAll(key);
+    raw[key] = typeOf(p) === "array" ? list(all, p) : value(all.at(-1)!, p);
+  }
+  return raw;
+}
+
 /** One handler for every function of the API: `app/api/[...path]/route.ts` exports it per method. */
 export function handler(api: Api, options: ServeOptions = {}): (request: Request) => Promise<Response> {
   // Literal paths win over parameters: `/api/readings/mine` before `/api/readings/{id}`.
@@ -166,7 +201,7 @@ export function handler(api: Api, options: ServeOptions = {}): (request: Request
       const match = route.regex.exec(url.pathname)!;
       const params = Object.fromEntries(route.names.map((n, i) => [n, decodeURIComponent(match[i + 1]!)]));
       let raw: Record<string, unknown> = {};
-      if (route.op.method === "GET" || route.op.method === "DELETE") raw = Object.fromEntries(url.searchParams);
+      if (route.op.method === "GET" || route.op.method === "DELETE") raw = fromQuery(url.searchParams, route.op.inputSchema);
       else {
         const text = await request.text();
         raw = text ? JSON.parse(text) : {};

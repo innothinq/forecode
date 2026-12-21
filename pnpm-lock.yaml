@@ -48,11 +48,8 @@ importers:
         specifier: 3.0.5
         version: 3.0.5(@types/node@22.10.2)(tsx@4.19.2)
       zod:
-        specifier: 3.24.1
-        version: 3.24.1
-      zod-to-json-schema:
-        specifier: 3.24.6
-        version: 3.24.6(zod@3.24.1)
+        specifier: 4.6.7
+        version: 4.6.7
 
   examples/readings: {}
 
@@ -65,11 +62,8 @@ importers:
         specifier: workspace:*
         version: link:../next
       zod:
-        specifier: 3.24.1
-        version: 3.24.1
-      zod-to-json-schema:
-        specifier: 3.24.6
-        version: 3.24.6(zod@3.24.1)
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/auth:
     dependencies:
@@ -118,8 +112,8 @@ importers:
         specifier: 9.15.1
         version: 9.15.1
       zod:
-        specifier: 3.24.1
-        version: 3.24.1
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/kubernetes:
     dependencies:
@@ -187,8 +181,8 @@ importers:
         specifier: workspace:*
         version: link:../memory
       zod:
-        specifier: 3.24.1
-        version: 3.24.1
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 
@@ -1406,13 +1400,8 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
-  zod-to-json-schema@3.24.6:
-    resolution: {integrity: sha512-h/z3PKvcTcTetyjl1fkj79MHNEjm+HpD6NXheWjzOekY7kV+lwDYnHw+ivHkijnCSMz1yJaWBD9vu/Fcmk+vEg==}
-    peerDependencies:
-      zod: ^3.24.1
-
-  zod@3.24.1:
-    resolution: {integrity: sha512-muH7gBL9sI1nciMZV67X5fTKKBLtwpZ5VBp1vsOQzj1MhrBZ4wlVCm3gedKZWLp0Oyel8sIGfeiz54Su+OVT+A==}
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
@@ -2385,8 +2374,4 @@ snapshots:
       siginfo: 2.0.0
       stackback: 0.0.2
 
-  zod-to-json-schema@3.24.6(zod@3.24.1):
-    dependencies:
-      zod: 3.24.1
-
-  zod@3.24.1: {}
+  zod@4.6.7: {}

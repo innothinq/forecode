@@ -21,8 +21,7 @@
   "dependencies": {
     "@forecode/core": "workspace:*",
     "@forecode/next": "workspace:*",
-    "zod": "3.24.1",
-    "zod-to-json-schema": "3.24.6"
+    "zod": "4.6.7"
   },
   "publishConfig": {
     "access": "public",

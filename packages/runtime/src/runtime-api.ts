@@ -84,7 +84,7 @@ const inputs = {
   describe: z.object({}),
   events: z.object({ after: z.number().int().optional(), limit: z.number().int().min(1).max(200).default(50), type: z.string().optional(), stream: z.string().optional() }),
   rows: z.object({ readModel: z.string(), after: z.string().optional(), limit: z.number().int().min(1).max(200).default(20) }),
-  invoke: z.object({ function: z.string(), input: z.record(z.unknown()).default({}) }),
+  invoke: z.object({ function: z.string(), input: z.record(z.string(), z.unknown()).default({}) }),
   migrate: z.object({ readModel: z.string(), to: z.number().int() }),
   logs: z.object({ level: z.enum(LOG_LEVELS).optional(), limit: z.number().int().min(1).max(500).default(50) }),
 };
