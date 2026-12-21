@@ -197,6 +197,19 @@ describe("identity: OIDC with magic links", () => {
     expect(await identity.people.useLink(link.split("/").at(-1)!, uid)).toEqual({ error: "expired" });
   });
 
+  it("says so when the sign-in mail cannot go out, and the form can be sent again", async () => {
+    const browser = new Browser(issuer);
+    const { uid } = await startSignIn(browser);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi.spyOn(mail(), "send").mockRejectedValueOnce(new Error("Connection timeout"));
+    const failed = await browser.go(`/interaction/${uid}/email`, { form: { email: "ayse@example.com" } });
+    expect(failed.status).toBe(503);
+    expect(failed.text).toContain("konnte gerade nicht gesendet werden");
+    expect(failed.text).toContain(`action="/interaction/${uid}/email"`);
+    send.mockRestore();
+    expect((await browser.go(`/interaction/${uid}/email`, { form: { email: "ayse@example.com" } })).text).toContain("Wenn die Adresse zugelassen ist");
+  });
+
   /** The whole sign-in of an address, as an app does it; returns the tokens. */
   async function signIn(email: string) {
     const browser = new Browser(issuer);

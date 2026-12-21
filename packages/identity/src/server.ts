@@ -126,7 +126,9 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
         await people.requestLink(body.get("email") ?? "", uid, String(details.params.client_id));
       } catch (error) {
         if (error instanceof RuleError) return html(res, 400, form(`<p class="error">${escape(error.message)}</p>`));
-        throw error;
+        // the mail server does not answer: say so, rather than leave the form waiting
+        console.error(JSON.stringify({ level: "error", event: "identity.mailFailed", error: String(error) }));
+        return html(res, 503, form(`<p class="error">${escape(texts.mailFailed)}</p>`));
       }
       return html(res, 200, `${title}<p>${escape(fill(texts.checkMail, { minutes: config.linkMinutes ?? 15 }))}</p>`);
     }

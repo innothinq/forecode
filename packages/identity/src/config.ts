@@ -56,6 +56,7 @@ export interface Texts {
   linkInvalid: string;
   sameBrowser: string;
   invalidEmail: string;
+  mailFailed: string;
   mailSubject: string;
   mailText: string;
   requestSubject: string;
@@ -73,6 +74,7 @@ export const defaultTexts: Texts = {
   linkInvalid: "Dieser Link ist nicht mehr gültig. Bitte einen neuen anfordern.",
   sameBrowser: "Bitte den Link im selben Browser öffnen, in dem die Anmeldung begonnen hat, oder neu anmelden.",
   invalidEmail: "Das ist keine gültige E-Mail-Adresse.",
+  mailFailed: "Die E-Mail konnte gerade nicht gesendet werden. Bitte gleich noch einmal versuchen.",
   mailSubject: "{name}: Dein Anmeldelink",
   mailText: "Zum Anmelden bei {name} diesen Link öffnen (gilt {minutes} Minuten, nur einmal):\n\n{link}\n\nWenn du das nicht warst, kannst du diese E-Mail löschen.\n",
   requestSubject: "{name}: Anfrage von {email}",
