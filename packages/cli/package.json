@@ -1,6 +1,6 @@
 {
   "name": "@forecode/cli",
-  "version": "2.0.0-alpha.3",
+  "version": "2.0.0-alpha.4",
   "description": "forecode: test, run locally and deploy services",
   "license": "Apache-2.0",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@forecode/kubernetes",
-  "version": "2.0.0-alpha.3",
+  "version": "2.0.0-alpha.4",
   "description": "The Kubernetes adapter: PostgreSQL, mail, secrets and the manifests of a forecode service",
   "license": "Apache-2.0",
   "type": "module",
