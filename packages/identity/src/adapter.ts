@@ -22,7 +22,8 @@ export const oidcRows = defineCollection<Row>({
   types: { expiresAt: "number" },
 });
 
-export function storeAdapter(store: Store, clock: Clock) {
+/** `clients`: the apps registered at runtime, which oidc-provider asks the adapter for (model `Client`). */
+export function storeAdapter(store: Store, clock: Clock, clients?: (id: string) => Promise<AdapterPayload | undefined>) {
   const rows = store.collection(oidcRows);
   const seconds = () => Math.floor(clock.now().getTime() / 1000);
   const live = (row: Row | undefined) => (row && (!row.expiresAt || row.expiresAt > seconds()) ? row.payload : undefined);
@@ -44,6 +45,7 @@ export function storeAdapter(store: Store, clock: Clock) {
     }
 
     async find(id: string): Promise<AdapterPayload | undefined> {
+      if (this.name === "Client") return clients?.(id);
       return live((await rows.get({ model: this.name, id }))?.value);
     }
 

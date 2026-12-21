@@ -79,6 +79,11 @@ function notes(options: { snapshot: boolean }) {
           return { id };
         },
       }),
+      via: fn({
+        description: "Says whether the platform called.",
+        input: z.object({}),
+        handle: async (_, { platform }) => ({ platform: platform === true }),
+      }),
     },
   });
   const service = defineService({ name: "notes", routes: ["notes.example.com"], uses: { database: true }, events: { publishes: ["notes.note.written"] } });
@@ -183,6 +188,7 @@ describe("runtime API: operations", () => {
             { name: "tag", type: "string", optional: true },
           ],
         },
+        { name: "notes.via" },
       ],
       readModels: [{ name: "note_view", version: 2, rows: 1, versions: [{ version: 1, snapshot: false }, { version: 2, snapshot: true }] }],
       events: { publishes: ["notes.note.written"], subscribes: [], counts: { "note.written": 1 } },
@@ -197,6 +203,8 @@ describe("runtime API: operations", () => {
     const ok = await (await call("invoke", { function: "notes.write", input: { text: "by an AI" } }, { op: "invoke", sub: "ada", origin: "ai" })).json();
     expect(ok).toMatchObject({ status: "ok", output: { id: expect.any(String) }, ms: expect.any(Number) });
     expect((await ports.log.readBack())[0]!.actor).toEqual({ id: "ada", origin: "ai" });
+    // the function knows the platform called, which checked who may (an identity lets it manage)
+    expect(await answer("invoke", { function: "notes.via", input: {} })).toMatchObject({ status: "ok", output: { platform: true } });
 
     expect(await answer("invoke", { function: "notes.write", input: { text: "nope" } })).toMatchObject({ status: "refused", output: { rule: "note.text" } });
     expect(await answer("invoke", { function: "notes.write", input: { text: "" } })).toMatchObject({ status: "refused" });

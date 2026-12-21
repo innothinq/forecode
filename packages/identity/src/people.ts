@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Actor, type Ports } from "@forecode/core";
+import type { Apps } from "./apps.ts";
 import { defaultTexts, fill, type IdentityConfig } from "./config.ts";
 
 /** People, admission, roles and sign-in links. Every change is also an event. */
@@ -61,7 +62,8 @@ class Limiter {
 
 export type LinkResult = { person: Person } | { error: "invalid" | "used" | "expired" | "not_admitted" };
 
-export function identityPeople(ports: Ports, config: IdentityConfig) {
+/** `apps`: the registered apps too, whose roles can be given; only the configured ones without it. */
+export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps) {
   const texts = { ...defaultTexts, ...config.texts };
   const minutes = config.linkMinutes ?? 15;
   const limiter = new Limiter(() => ports.clock.now().getTime());
@@ -169,11 +171,35 @@ export function identityPeople(ports: Ports, config: IdentityConfig) {
     decline: (email: string, actor?: Actor) => change(email, (p) => ({ ...p, status: "declined" }), "person.declined", { email }, actor),
 
     async grant(email: string, app: string, roles: string[], actor?: Actor): Promise<Person> {
-      const known = config.apps?.[app]?.roles;
+      const known = config.apps?.[app]?.roles ?? (await apps?.get(app))?.roles;
       if (!known) throw new RuleError("unknown_app", `Die App „${app}“ ist nicht konfiguriert.`);
       const unknown = roles.filter((r) => !known.includes(r));
       if (unknown.length) throw new RuleError("unknown_role", `Unbekannte Rollen für ${app}: ${unknown.join(", ")}`);
       return change(email, (p) => ({ ...p, roles: { ...p.roles, [app]: roles } }), "person.roles_granted", { app, roles }, actor);
+    },
+
+    /** The admitted people with roles in the app, by address: their roles in it only, not in other apps. */
+    async ofApp(app: string): Promise<{ id: string; email: string; roles: string[] }[]> {
+      const out: { id: string; email: string; roles: string[] }[] = [];
+      let after: string | undefined;
+      do {
+        const page = await persons.find({ status: "admitted" }, { after, limit: 200 });
+        for (const { value: p } of page.items) if (p.roles[app]?.length) out.push({ id: p.id, email: p.email, roles: p.roles[app]! });
+        after = page.next;
+      } while (after);
+      return out.sort((a, b) => a.email.localeCompare(b.email));
+    },
+
+    /**
+     * Gives someone access to an app with these roles in one step: an unknown or waiting address is
+     * admitted. No roles take the access to the app; the person stays admitted.
+     */
+    async access(rawEmail: string, app: string, roles: string[], actor?: Actor): Promise<Person> {
+      const email = normalizeEmail(rawEmail);
+      if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
+      if (roles.length && (await this.get(email))?.status !== "admitted") await this.admit(email, actor);
+      if (!roles.length && !(await this.get(email))) throw new NotFoundError(`${email} is not known`);
+      return this.grant(email, app, [...new Set(roles)], actor);
     },
   };
 }

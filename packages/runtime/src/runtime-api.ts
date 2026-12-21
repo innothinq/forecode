@@ -192,7 +192,7 @@ export function runtime(options: RuntimeOptions): Runtime {
         const started = performance.now();
         const ms = () => Math.round(performance.now() - started);
         try {
-          const output = await f.handle(f.input.parse(input), { actor: caller });
+          const output = await f.handle(f.input.parse(input), { actor: caller, platform: true });
           observe({ operation, ms: performance.now() - started, failed: false });
           log("info", `${name} by ${caller.id} (${caller.origin}) from the platform`, name);
           return { status: "ok", output: output ?? null, ms: ms() };

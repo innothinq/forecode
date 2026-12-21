@@ -24,6 +24,12 @@ import { toResponse } from "@forecode/next";
 export interface Context {
   actor?: Actor;
   request?: Request;
+  /**
+   * Called by the platform through the runtime API (`invoke`), which checked who may: a function that
+   * only admins may run can let the platform's caller run it (an identity's apps and access, which
+   * forecode.dev lets an app's leads manage).
+   */
+  platform?: boolean;
 }
 
 export interface Fn<S extends ZodTypeAny = ZodTypeAny, O = unknown> {

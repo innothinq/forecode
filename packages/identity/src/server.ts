@@ -3,7 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { exportJWK, generateKeyPair } from "jose";
 import Provider, { errors, type ClientMetadata, type Configuration } from "oidc-provider";
 import { RuleError, type Caller, type Ports } from "@forecode/core";
-import { handler } from "@forecode/api";
+import { handler, type Api, type ServeOptions } from "@forecode/api";
+import { identityApps, type Apps } from "./apps.ts";
 import { identityApi } from "./api.ts";
 import { storeAdapter } from "./adapter.ts";
 import { defaultTexts, fill, type IdentityConfig, type Texts } from "./config.ts";
@@ -20,17 +21,29 @@ export interface Identity {
   provider: Provider;
   people: People;
   tokens: Tokens;
+  apps: Apps;
+  /** Its functions, as HTTP, MCP and the runtime API serve them. */
+  api: ReturnType<typeof identityApi>;
 }
 
-export async function createIdentity(ports: Ports, config: IdentityConfig): Promise<Identity> {
+export interface IdentityOptions {
+  /**
+   * The runtime API the platform calls (`/_forecode/runtime/…`): pass `(api) => runtime({ service, api,
+   * ports })` of `@forecode/runtime`, so forecode.dev lists and manages the apps and their people.
+   */
+  runtime?: (api: Api) => { handle(request: Request): Promise<Response>; observe?: ServeOptions["observe"] };
+}
+
+export async function createIdentity(ports: Ports, config: IdentityConfig, options: IdentityOptions = {}): Promise<Identity> {
   const texts: Texts = { ...defaultTexts, ...config.texts };
   const production = config.production ?? process.env.NODE_ENV === "production";
   const days = config.sessionDays ?? 30;
-  const people = identityPeople(ports, config);
+  const apps = identityApps(ports, config);
+  const people = identityPeople(ports, config, apps);
   const tokens = identityTokens(ports, config, people);
 
   const provider = new Provider(config.issuer, {
-    adapter: storeAdapter(ports.store, ports.clock),
+    adapter: storeAdapter(ports.store, ports.clock, (id) => apps.client(id) as Promise<never>),
     clients: await clients(ports, config),
     findAccount: async (_ctx, id) => {
       const person = await people.byId(id);
@@ -65,7 +78,10 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
   const callback = provider.callback();
 
   // The identity's own API takes the access tokens it issued, to any of its apps.
-  const api = handler(identityApi(config, people, tokens), {
+  const definition = identityApi(config, people, tokens, apps);
+  const rt = options.runtime?.(definition);
+  const api = handler(definition, {
+    ...(rt?.observe ? { observe: rt.observe } : {}),
     actor: async (request): Promise<Caller | undefined> => {
       const bearer = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
       const token = bearer && (await provider.AccessToken.find(bearer));
@@ -141,6 +157,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
       return;
     }
     if (path.startsWith("/api/")) return send(res, await api(await toRequest(req, config.issuer)));
+    if (rt && path.startsWith("/_forecode/runtime/")) return send(res, await rt.handle(await toRequest(req, config.issuer)));
     const match = /^\/interaction\/([A-Za-z0-9_-]+)(\/.*)?$/.exec(path);
     if (!match) return callback(req, res);
     try {
@@ -152,12 +169,12 @@ export async function createIdentity(ports: Ports, config: IdentityConfig): Prom
     }
   }
 
-  return { handle, provider, people, tokens };
+  return { handle, provider, people, tokens, apps, api: definition };
 }
 
 /** Runs the identity service on a port (the container's entry). */
-export async function serveIdentity(ports: Ports, config: IdentityConfig, options: { port?: number } = {}): Promise<Server> {
-  const identity = await createIdentity(ports, config);
+export async function serveIdentity(ports: Ports, config: IdentityConfig, options: IdentityOptions & { port?: number } = {}): Promise<Server> {
+  const identity = await createIdentity(ports, config, options);
   const server = createServer((req, res) => void identity.handle(req, res));
   const port = options.port ?? Number(process.env.PORT ?? 3000);
   await new Promise<void>((done) => server.listen(port, done));

@@ -21,4 +21,16 @@ minutes and once, sign in only by a button (mail scanners open links), and answe
 unknown addresses like known ones. Personal tokens are for one app and some scopes, shown once, stored
 hashed, expiring and revocable. Secrets by name (`signing-keys`, `cookie-keys`, `mail-url`).
 
+The configured apps are fixed; more are registered at runtime (`apps.register`: where they return
+after signing in and out, their roles and scopes) and removed again. Admins manage apps and access
+(`people.access`: an address with its roles in one app; `people.ofApp`: who has which). So does the
+platform that runs the identity, through the runtime API, once the service serves it:
+
+```ts
+const ports = await createPorts();
+await serveIdentity(ports, config, { runtime: (api) => runtime({ service, api, ports }) });
+```
+
+forecode.dev decides there who may: the leads of an app manage its people.
+
 Part of [forecode](https://github.com/innothinq/forecode): write the domain, forecode does the rest. Apache-2.0.

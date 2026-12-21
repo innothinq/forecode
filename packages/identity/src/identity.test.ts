@@ -259,6 +259,65 @@ describe("identity: OIDC with magic links", () => {
     expect((await identity.people.get("fremd@example.org"))).toMatchObject({ status: "admitted", roles: { atlas: ["leser"] } });
   });
 
+  const authorize = (browser: Browser, client: string, redirect: string) =>
+    browser.go(`/auth?${new URLSearchParams({ client_id: client, response_type: "code", scope: "openid", redirect_uri: redirect, code_challenge: "a".repeat(43), code_challenge_method: "S256", state: "s" })}`);
+
+  it("registers an app at runtime: its client signs in, its roles can be given, and it is removed again", async () => {
+    const studio = "https://studio.example.com/anmelden/zurueck";
+    const admin = { id: "p-admin", origin: "person" as const };
+    await identity.apps.register({ id: "studio", redirectUris: [studio], postLogoutRedirectUris: ["https://studio.example.com"], roles: ["editor"], scopes: ["read"] }, admin);
+    expect(await identity.apps.list()).toEqual([
+      expect.objectContaining({ id: "atlas", roles: ["pruefer", "uebersetzer", "leser"], fixed: true }),
+      expect.objectContaining({ id: "studio", redirectUris: [studio], roles: ["editor"], scopes: ["read"], fixed: false }),
+    ]);
+    expect((await authorize(new Browser(issuer), "studio", studio)).status).toBe(303);
+    // a redirect it did not register is refused
+    expect((await authorize(new Browser(issuer), "studio", "https://evil.example.org/cb")).status).toBe(400);
+    await identity.people.admit("ayse@example.com");
+    await identity.people.grant("ayse@example.com", "studio", ["editor"]);
+    await expect(identity.people.grant("ayse@example.com", "studio", ["leser"])).rejects.toThrow(/Unbekannte Rollen/);
+    // changed again: the new redirect and roles count
+    await identity.apps.register({ id: "studio", redirectUris: [studio, "https://studio.example.org/cb"], roles: ["editor", "viewer"] }, admin);
+    expect((await authorize(new Browser(issuer), "studio", "https://studio.example.org/cb")).status).toBe(303);
+    await identity.people.grant("ayse@example.com", "studio", ["viewer"]);
+    await expect(identity.apps.register({ id: "atlas", redirectUris: [REDIRECT], roles: [] }, admin)).rejects.toThrow(/konfiguriert/);
+    await expect(identity.apps.register({ id: "Bad App", redirectUris: [studio], roles: [] }, admin)).rejects.toThrow(/Name/);
+    await expect(identity.apps.register({ id: "studio-two", redirectUris: ["javascript:alert(1)"], roles: [] }, admin)).rejects.toThrow(/Adresse/);
+    await identity.apps.remove("studio", admin);
+    expect((await authorize(new Browser(issuer), "studio", studio)).status).toBe(400);
+    await expect(identity.apps.remove("atlas", admin)).rejects.toThrow(/konfiguriert/);
+  });
+
+  it("lists the people of an app and sets their access to it in one step", async () => {
+    const people = identity.people;
+    await people.access("neu@example.org", "atlas", ["leser"]);
+    await people.access("ayse@example.com", "atlas", ["pruefer", "leser"]);
+    expect(await people.get("neu@example.org")).toMatchObject({ status: "admitted", roles: { atlas: ["leser"] } });
+    expect((await people.ofApp("atlas")).map((p) => [p.email, p.roles])).toEqual([
+      ["ayse@example.com", ["pruefer", "leser"]],
+      ["neu@example.org", ["leser"]],
+    ]);
+    // no roles: no longer a person of the app, still admitted
+    await people.access("neu@example.org", "atlas", []);
+    expect((await people.ofApp("atlas")).map((p) => p.email)).toEqual(["ayse@example.com"]);
+    expect(await people.get("neu@example.org")).toMatchObject({ status: "admitted" });
+  });
+
+  it("lets admins and the platform manage apps and access, nobody else", async () => {
+    const { api } = identity;
+    const someone = { actor: { id: "p-someone", origin: "person" as const } };
+    const input = { id: "studio", redirectUris: ["https://studio.example.com/cb"], roles: ["editor"] };
+    await expect(api.apps.register.handle(api.apps.register.input.parse(input), someone)).rejects.toThrow(/Admins/);
+    await expect(api.people.access.handle({ email: "a@example.org", app: "atlas", roles: ["leser"] }, someone)).rejects.toThrow(/Admins/);
+    await expect(api.people.ofApp.handle({ app: "atlas" }, someone)).rejects.toThrow(/Admins/);
+    // through the runtime API: the platform has checked who may (forecode.dev: the app's leads)
+    const platform = { ...someone, platform: true };
+    await api.apps.register.handle(api.apps.register.input.parse(input), platform);
+    await api.people.access.handle({ email: "a@example.org", app: "studio", roles: ["editor"] }, platform);
+    expect(await api.people.ofApp.handle({ app: "studio" }, platform)).toEqual([expect.objectContaining({ email: "a@example.org", roles: ["editor"] })]);
+    expect((await api.apps.list.handle({}, platform)).map((a) => a.id)).toEqual(["atlas", "studio"]);
+  });
+
   it("refuses roles an app does not have", async () => {
     await identity.people.admit("ayse@example.com");
     await expect(identity.people.grant("ayse@example.com", "atlas", ["kaiser"])).rejects.toThrow(/Unbekannte Rollen/);
