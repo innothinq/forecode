@@ -9,7 +9,7 @@ export interface IdentityConfig {
   name: string;
   /** Sender of the sign-in mails: `Accounts <no-reply@example.com>`. */
   mailFrom: string;
-  /** The apps that sign in (OIDC clients: authorization code with PKCE). */
+  /** The fixed apps that sign in (OIDC clients: authorization code with PKCE); more are registered at runtime. */
   clients: ClientConfig[];
   /**
    * Per app: its roles, sent as the claim `roles: { <app>: [...] }`, and the scopes a personal token
@@ -82,7 +82,6 @@ export const defaultTexts: Texts = {
 export function defineIdentity(config: IdentityConfig): IdentityConfig {
   const url = new URL(config.issuer);
   if (url.pathname !== "/" || url.search || url.hash) throw new Error(`issuer "${config.issuer}": a URL without a path`);
-  if (config.clients.length === 0) throw new Error("at least one client");
   const ids = new Set<string>();
   for (const client of config.clients) {
     if (ids.has(client.id)) throw new Error(`client "${client.id}" twice`);

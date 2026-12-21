@@ -33,4 +33,9 @@ await serveIdentity(ports, config, { runtime: (api) => runtime({ service, api, p
 
 forecode.dev decides there who may: the leads of an app manage its people.
 
+Or configuration only: the image of [`Dockerfile`](Dockerfile) (built at the root of the repository)
+runs `src/main.ts`, which reads the configuration as JSON from `FORECODE_IDENTITY`, in the shape
+`defineIdentity` takes (a CLI identity's configuration, `JSON.stringify`ed, is one), and serves the
+runtime API. Its fixed apps may be none; the platform registers those it connects.
+
 Part of [forecode](https://github.com/innothinq/forecode): write the domain, forecode does the rest. Apache-2.0.

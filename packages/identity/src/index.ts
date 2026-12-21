@@ -4,3 +4,4 @@ export { createIdentity, serveIdentity, type Identity, type IdentityOptions } fr
 export { identityApi } from "./api.ts";
 export { identityApps, registeredApps, type App, type Apps, type AppView } from "./apps.ts";
 export { identityTokens, type TokenInfo, type Tokens } from "./tokens.ts";
+export { identityConfigFrom } from "./configured.ts";

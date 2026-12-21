@@ -21,6 +21,7 @@
   "dependencies": {
     "@forecode/core": "workspace:*",
     "@forecode/api": "workspace:*",
+    "@forecode/runtime": "workspace:*",
     "oidc-provider": "9.15.1",
     "@types/oidc-provider": "9.15.0",
     "jose": "6.2.19",
