@@ -34,8 +34,12 @@ jobs:
             [ "$(node -p "require('./$dir/package.json').version")" = "$version" ] || { echo "$dir is not $version"; exit 1; }
             (cd "$dir" && pnpm pack --pack-destination ../../.packs >/dev/null)
           done
+          # Each from its own unpacked folder: npm asks for the trusted-publishing token of the
+          # package.json where it runs, not of a tarball's.
           for pack in .packs/*.tgz; do
             name=$(tar xzf "$pack" -O package/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).name")
             if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version exists"; continue; fi
-            npm publish "$pack" --access public --tag "$tag"
+            out=".packs/$(basename "$pack" .tgz)"
+            mkdir -p "$out" && tar xzf "$pack" -C "$out"
+            (cd "$out/package" && npm publish --access public --tag "$tag" --ignore-scripts)
           done
