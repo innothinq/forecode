@@ -41,5 +41,5 @@ jobs:
             if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version exists"; continue; fi
             out=".packs/$(basename "$pack" .tgz)"
             mkdir -p "$out" && tar xzf "$pack" -C "$out"
-            (cd "$out/package" && npm publish --access public --tag "$tag" --ignore-scripts)
+            (cd "$out/package" && npm publish --access public --tag "$tag" --ignore-scripts --loglevel silly)
           done
