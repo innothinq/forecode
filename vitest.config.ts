@@ -18,5 +18,6 @@ export default defineConfig({
       "@forecode/auth": src("auth"),
     },
   },
-  test: { include: ["packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts"] },
+  // PGlite starts slowly on CI runners: a restart of the local run takes more than the default 5 s there.
+  test: { testTimeout: 20_000, include: ["packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts"] },
 });
