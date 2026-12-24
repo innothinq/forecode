@@ -3,7 +3,10 @@ import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Acto
 import type { Apps } from "./apps.ts";
 import { defaultTexts, fill, type IdentityConfig } from "./config.ts";
 
-/** People, admission, roles and sign-in links. Every change is also an event. */
+/**
+ * People, admission, roles and sign-in links. Every change is also an event, by the person's random ID:
+ * their address is only in the store, where it can be erased (docs/decisions/0003).
+ */
 
 export type Status = "requested" | "admitted" | "declined";
 
@@ -92,7 +95,7 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
       if (error instanceof ConcurrencyError) return (await persons.get({ email }))!.value;
       throw error;
     }
-    await record(person, status === "admitted" ? "person.admitted" : "person.requested", { email });
+    await record(person, status === "admitted" ? "person.admitted" : "person.requested", {});
     return person;
   }
 
@@ -114,7 +117,7 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
       const atOnce = allowed(email, [...(config.admission.allow ?? []), ...config.admission.admins]);
       let person = await this.get(email);
       if (!person) person = await create(email, atOnce ? "admitted" : "requested");
-      else if (person.status === "requested" && atOnce) person = await change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", { email });
+      else if (person.status === "requested" && atOnce) person = await change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", {});
       if (person.status === "requested") {
         if (limiter.take(`request:${email}`, 1)) {
           await ports.mail.send({
@@ -165,10 +168,28 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
       const email = normalizeEmail(rawEmail);
       if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
       if (!(await this.get(email))) await create(email, "requested");
-      return change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", { email }, actor);
+      return change(email, (p) => ({ ...p, status: "admitted" }), "person.admitted", {}, actor);
     },
 
-    decline: (email: string, actor?: Actor) => change(email, (p) => ({ ...p, status: "declined" }), "person.declined", { email }, actor),
+    decline: (email: string, actor?: Actor) => change(email, (p) => ({ ...p, status: "declined" }), "person.declined", {}, actor),
+
+    /** Erases a person and their sign-in links; their events stay, without an address. */
+    async erase(rawEmail: string, actor?: Actor): Promise<boolean> {
+      const email = normalizeEmail(rawEmail) ?? rawEmail;
+      const person = await this.get(email);
+      if (!person) return false;
+      const open = ports.store.collection(links);
+      const theirs: string[] = [];
+      for (let after: string | undefined, first = true; first || after; first = false) {
+        const page = await open.scan({ limit: 500, ...(after ? { after } : {}) });
+        for (const { value } of page.items) if (value.email === email) theirs.push(value.hash);
+        after = page.next;
+      }
+      for (const hash of theirs) await open.delete({ hash });
+      await persons.delete({ email });
+      await record(person, "person.erased", {}, actor);
+      return true;
+    },
 
     async grant(email: string, app: string, roles: string[], actor?: Actor): Promise<Person> {
       const known = config.apps?.[app]?.roles ?? (await apps?.get(app))?.roles;

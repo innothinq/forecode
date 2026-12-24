@@ -138,6 +138,14 @@ describe("identity: OIDC with magic links", () => {
     expect(await identity.people.useLink(link.split("/").at(-1)!, uid)).toEqual({ error: "used" });
     const history = await ports.log.readStream({ type: "person", id: person!.id });
     expect(history.map((e) => e.type)).toEqual(["person.requested", "person.admitted", "person.roles_granted", "person.signed_in"]);
+
+    // No event has the address, so erasing the person erases it.
+    expect(await identity.people.erase("Ayse@example.com")).toBe(true);
+    expect(await identity.people.get("ayse@example.com")).toBeUndefined();
+    expect(await identity.people.byId(person!.id)).toBeUndefined();
+    expect(await identity.people.erase("ayse@example.com")).toBe(false);
+    expect(JSON.stringify(await ports.log.readAll({ limit: 1000 }))).not.toContain("ayse@");
+    expect((await fetch(`${issuer}/me`, { headers: { authorization: `Bearer ${token.access_token}` } })).status).toBeGreaterThanOrEqual(400);
   });
 
   it("admits addresses of the allowed domain on their first sign-in", async () => {

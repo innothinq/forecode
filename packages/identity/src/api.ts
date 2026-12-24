@@ -38,6 +38,11 @@ export function identityApi(config: IdentityConfig, people: People, tokens: Toke
         input: z.object({ email: z.string(), app: z.string(), roles: z.array(z.string()) }),
         handle: async ({ email, app, roles }, context) => people.grant(email, app, roles, await admin(context)),
       }),
+      erase: fn({
+        description: "Erases a person with their address and sign-in links; the history keeps their random ID only. It cannot be undone.",
+        input: z.object({ email: z.string() }),
+        handle: async ({ email }, context) => ({ erased: await people.erase(email, await admin(context)) }),
+      }),
       ofApp: fn({
         description: "The admitted people with roles in an app, by address.",
         input: z.object({ app: z.string() }),
