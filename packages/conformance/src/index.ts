@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConcurrencyError, defineCollection, type EventLog, type FindOptions, type ObjectStorage, type Range, type Store } from "@forecode/core";
+import { ConcurrencyError, defineCollection, type EventBus, type EventLog, type FindOptions, type ObjectStorage, type Range, type Store } from "@forecode/core";
 
 type Factory<T> = () => Promise<{ subject: T; close?: () => Promise<void> }>;
 
@@ -289,5 +289,25 @@ export function storageSuite(name: string, factory: Factory<ObjectStorage>) {
         read[0] = 7;
         expect([...(await storage.get("bin"))!]).toEqual([0, 255, 10, 13, 128]);
       }));
+  });
+}
+
+/** The bus: every consumer gets every message of its subject, a failed one again, a repeated one once. */
+export function eventBusSuite(name: string, factory: Factory<EventBus>) {
+  describe(`EventBus: ${name}`, () => {
+    const within = { timeout: 8_000 };
+    it("delivers to each consumer what its subject matches, once per ID", async () => {
+      const { subject: bus, close } = await factory();
+      const all: unknown[] = [];
+      const released: unknown[] = [];
+      await bus.subscribe("all", "corpus.>", async (m) => void all.push(m));
+      await bus.subscribe("released", "corpus.released", async (m) => void released.push(m));
+      await bus.publish("corpus.released", { id: "c1" }, { id: "1" });
+      await bus.publish("corpus.released", { id: "c1" }, { id: "1" });
+      await bus.publish("corpus.removed", { id: "c2" }, { id: "2" });
+      await expect.poll(() => all, within).toEqual([{ id: "c1" }, { id: "c2" }]);
+      expect(released).toEqual([{ id: "c1" }]);
+      await close?.();
+    });
   });
 }

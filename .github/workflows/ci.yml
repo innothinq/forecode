@@ -16,6 +16,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 2s --health-retries 20
     env:
       FORECODE_TEST_DATABASE_URL: postgres://postgres:pw@localhost:5432/postgres
+      FORECODE_TEST_NATS_URL: ws://localhost:4334
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +28,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The bus conformance runs on a real server.
+      - run: |
+          printf 'jetstream {}\nwebsocket { port: 4334, no_tls: true }\n' > "$RUNNER_TEMP/nats.conf"
+          docker run -d --network host -v "$RUNNER_TEMP/nats.conf:/nats.conf:ro" nats:2.15.4-alpine -c /nats.conf
       - run: pnpm lint
       - run: pnpm typecheck
       - if: github.event_name == 'pull_request'

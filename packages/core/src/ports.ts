@@ -3,8 +3,12 @@ import type { Actor, EventLog } from "./event-log.ts";
 
 /** Integration events between services (NATS JetStream in the cluster). */
 export interface EventBus {
-  publish(subject: string, message: unknown): Promise<void>;
-  /** A durable consumer: it resumes where it stopped. */
+  /** With an `id`, publishing the same event again (after a crash) reaches the subscribers once. */
+  publish(subject: string, message: unknown, options?: { id?: string }): Promise<void>;
+  /**
+   * A durable consumer: it resumes where it stopped. A handler that fails gets the message again, so it
+   * must bear seeing one twice.
+   */
   subscribe(consumer: string, subject: string, handle: (message: unknown) => Promise<void>): Promise<() => Promise<void>>;
 }
 

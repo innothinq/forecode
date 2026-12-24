@@ -17,6 +17,9 @@ The ports in a cluster, and what the cluster needs to run a service:
 - **Routes:** `routes: ["accounts.example.com", "example.org/accounts"]`, `redirects: { "www.example.org": "example.org" }`;
   TLS always, the prefix of a path removed unless `keepPaths` (docs/decisions/0001).
 
-Bus (NATS) and storage (S3) adapters follow.
+**Bus:** the workspace's NATS JetStream on forecode.dev. Declare `events.publishes` and `events.subscribes`
+in `forecode.service.ts`; a lead connects the service there, which gives it `FORECODE_BUS`. Without it
+publishing fails. Messages come at least once and may overtake each other when one is tried again.
+Send events out of the event log with `relay` of `@forecode/core`. Storage (S3) follows.
 
 Part of [forecode](https://github.com/innothinq/forecode): write the domain, forecode does the rest. Apache-2.0.

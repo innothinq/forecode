@@ -21,6 +21,8 @@
   "dependencies": {
     "@forecode/core": "workspace:*",
     "@forecode/memory": "workspace:*",
+    "@nats-io/jetstream": "3.5.0",
+    "@nats-io/nats-core": "3.5.0",
     "postgres": "3.4.5",
     "nodemailer": "10.6.1"
   },

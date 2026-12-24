@@ -1,5 +1,6 @@
 import { defineCollection, type Store } from "./collection.ts";
 import type { EventLog, StoredEvent } from "./event-log.ts";
+import type { EventBus } from "./ports.ts";
 
 /**
  * A projection turns events into a read model. Handlers run at least once per event, so they must be
@@ -14,6 +15,30 @@ export interface Projection {
 
 export function defineProjection(projection: Projection): Projection {
   return projection;
+}
+
+/**
+ * Sends integration events out from the event log, which is the outbox: a change and its event cannot
+ * part. Give it to the projector beside the read models. Each function makes the event of a stored one,
+ * or none; IDs and versions, not content. `since` leaves out what happened before the service had a bus.
+ */
+export function relay(
+  bus: EventBus,
+  options: { name?: string; since: Date; events: Record<string, (event: StoredEvent) => { subject: string; message: unknown } | undefined> },
+): Projection {
+  const since = options.since.toISOString();
+  return {
+    name: options.name ?? "fc_relay",
+    handlers: Object.fromEntries(
+      Object.entries(options.events).map(([type, make]) => [
+        type,
+        async (event: StoredEvent) => {
+          const out = event.at < since ? undefined : make(event);
+          if (out) await bus.publish(out.subject, out.message, { id: `${event.stream.type}:${event.stream.id}:${event.version}:${out.subject}` });
+        },
+      ]),
+    ),
+  };
 }
 
 const checkpoints = defineCollection<{ projection: string; position: number }>({

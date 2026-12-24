@@ -59,7 +59,7 @@ describe("kubernetes manifests", () => {
     const env = Object.fromEntries(container.env.map((e: any) => [e.name, e.value ?? e.valueFrom]));
     expect(env.FORECODE_ADAPTER).toBe("kubernetes");
     expect(env.DATABASE_URL).toEqual({ secretKeyRef: { name: "readings-db", key: "uri" } });
-    expect(env.NATS_URL).toMatch(/^nats:\/\//);
+    expect(env.FORECODE_BUS).toEqual({ secretKeyRef: { name: "readings-bus", key: "credentials", optional: true } });
     expect(container.envFrom).toEqual([{ secretRef: { name: "mail" } }, { secretRef: { name: "readings-accounts" } }]);
     expect(JSON.stringify(manifests)).not.toMatch(/password/i);
   });

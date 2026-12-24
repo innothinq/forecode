@@ -9,7 +9,6 @@ export interface KubernetesTarget {
   clusterIssuer?: string;
   /** CloudNativePG: the secret `<service>-db` with the key `uri` is made by the platform. */
   databaseSecretKey?: string;
-  natsUrl?: string;
   s3Endpoint?: string;
   /** The platform's secret with `MAIL_URL` (how mail goes out). */
   mailSecret?: string;
@@ -42,7 +41,8 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
   if (service.uses.database) {
     env.push({ name: "DATABASE_URL", valueFrom: { secretKeyRef: { name: `${name}-db`, key: target.databaseSecretKey ?? "uri" } } });
   }
-  if (service.uses.bus) env.push({ name: "NATS_URL", value: target.natsUrl ?? "nats://nats.nats.svc:4222" });
+  // Optional: the service starts before a lead connects it to the bus.
+  if (service.uses.bus) env.push({ name: "FORECODE_BUS", valueFrom: { secretKeyRef: { name: `${name}-bus`, key: "credentials", optional: true } } });
   if (service.uses.storage) env.push({ name: "S3_ENDPOINT", value: target.s3Endpoint ?? "http://seaweedfs-s3.seaweedfs.svc:8333" });
   const envFrom = [
     ...(service.uses.storage ? [{ secretRef: { name: `${name}-s3` } }] : []),

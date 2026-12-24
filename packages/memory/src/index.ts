@@ -187,7 +187,13 @@ export class MemoryBus implements EventBus {
   private readonly messages: { subject: string; message: unknown }[] = [];
   private readonly consumers = new Map<string, { subject: string; handle: (m: unknown) => Promise<void>; at: number }>();
 
-  async publish(subject: string, message: unknown): Promise<void> {
+  private readonly ids = new Set<string>();
+
+  async publish(subject: string, message: unknown, options: { id?: string } = {}): Promise<void> {
+    if (options.id !== undefined) {
+      if (this.ids.has(options.id)) return;
+      this.ids.add(options.id);
+    }
     this.messages.push({ subject, message: structuredClone(message) });
     await this.deliver();
   }
