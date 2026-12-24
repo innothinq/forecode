@@ -1,6 +1,6 @@
 {
   "name": "@forecode/api",
-  "version": "2.0.0-alpha.7",
+  "version": "2.0.0-alpha.8",
   "description": "A service's API as named functions: HTTP routes, MCP tools and a typed client",
   "license": "Apache-2.0",
   "type": "module",
