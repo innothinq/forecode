@@ -141,7 +141,7 @@ export function runtime(options: RuntimeOptions): Runtime {
     return model;
   };
 
-  async function answer(op: RuntimeOperation, raw: unknown, caller: { id: string; origin: "person" | "ai" }): Promise<unknown> {
+  async function answer(op: RuntimeOperation, raw: unknown, caller: { id: string; origin: "person" | "ai" | "service" }): Promise<unknown> {
     switch (op) {
       case "describe":
         return {

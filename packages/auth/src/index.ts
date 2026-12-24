@@ -85,3 +85,5 @@ export function localAuthenticator(people: Record<string, { roles?: string[]; sc
 
 /** For `handler(api, { actor })`, `mcp(api, { actor })` and `route({ actor })`. */
 export const callerOf = (authenticator: Authenticator) => (request: Request) => authenticator.authenticate(request);
+
+export * from "./services.ts";

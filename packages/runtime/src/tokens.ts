@@ -7,7 +7,7 @@ export interface RuntimeClaims {
   aud: string;
   op: string;
   sub: string;
-  origin: "person" | "ai";
+  origin: "person" | "ai" | "service";
   iat: number;
   exp: number;
   jti: string;
@@ -62,7 +62,7 @@ export function tokenCheck(options: { audience: string; keys: () => Promise<Runt
         const claims = json(payload) as RuntimeClaims;
         const seconds = Math.floor(now().getTime() / 1000);
         if (claims.aud !== options.audience || claims.op !== op || claims.exp < seconds || claims.iat > seconds + 5) return undefined;
-        if (claims.origin !== "person" && claims.origin !== "ai") return undefined;
+        if (claims.origin !== "person" && claims.origin !== "ai" && claims.origin !== "service") return undefined;
         for (const [jti, exp] of used) if (exp < seconds) used.delete(jti);
         if (used.has(claims.jti)) return undefined;
         used.set(claims.jti, claims.exp);

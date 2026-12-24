@@ -178,9 +178,16 @@ export function handler(api: Api, options: ServeOptions = {}): (request: Request
   };
 }
 
+/** A service calls only the functions it was granted; people and AIs are the domain's to check. */
+function granted(actor: Actor | undefined, op: Operation): void {
+  if (actor?.origin !== "service" || op.public) return;
+  if (!actor.functions?.includes(`${op.service}.${op.name}`)) throw new ForbiddenError(`${op.service}.${op.name} is not granted to this service`);
+}
+
 async function invoke(f: Fn, op: Operation, raw: unknown, request: Request, options: ServeOptions): Promise<Response> {
   const actor = await options.actor?.(request);
   if (!actor && !op.public) return json(401, { error: "unauthenticated", message: "Bitte anmelden." });
+  granted(actor, op);
   const output = await observed(options, op, () => f.handle(f.input.parse(raw), { actor, request }));
   return output === undefined ? new Response(null, { status: 204 }) : json(op.status, output);
 }
@@ -232,6 +239,7 @@ export function mcp(api: Api, options: ServeOptions & { name: string; version?: 
         const actor = await options.actor?.(request);
         if (!actor && !op.public) return json(401, { jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Bitte anmelden." } });
         try {
+          granted(actor, op);
           const f = api[op.service]![op.name]!;
           const output = await observed(options, op, () => f.handle(f.input.parse(message.params?.arguments ?? {}), { actor, request }));
           const content = [{ type: "text", text: output === undefined ? "OK" : JSON.stringify(output) }];

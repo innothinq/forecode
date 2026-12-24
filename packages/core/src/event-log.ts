@@ -3,13 +3,16 @@
  * projections of it, history is read from it, integration events go out from it.
  */
 
-export type Origin = "person" | "ai";
+/** A person, an AI with a person's token, or another service (its deployment's ID, or an API token's). */
+export type Origin = "person" | "ai" | "service";
 
 export interface Actor {
   id: string;
   origin: Origin;
   /** The personal token an AI acted with. */
   token?: string;
+  /** A service calls only these functions (`readings.mine`); `handler` and `mcp` refuse any other. */
+  functions?: readonly string[];
 }
 
 export interface StreamRef {
