@@ -43,7 +43,9 @@ describe.skipIf(!url)("on a real server", () => {
     const bus = natsBus(access);
     let good = 0;
     let tries = 0;
-    await bus.subscribe("good", "corpus.released", async () => void good++);
+    await bus.subscribe("good", "corpus.released", async () => {
+      good++;
+    });
     await bus.subscribe("shaky", "corpus.released", async () => {
       if (++tries === 1) throw new Error("not yet");
     });
