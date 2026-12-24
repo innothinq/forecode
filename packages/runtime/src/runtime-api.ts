@@ -70,12 +70,21 @@ const fail = (status: number, message: string) => json(status, { error: message 
 const nameOf = (op: Pick<Operation, "service" | "name">) => `${op.service}.${op.name}`;
 
 /** The fields of a function's input, from its JSON schema. */
+interface Described {
+  type?: string | string[];
+  anyOf?: Described[];
+  oneOf?: Described[];
+}
+
+/** `string | null` for a nullable field, which JSON Schema gives as alternatives. */
+const typesOf = (p: Described): string[] => [...new Set(p.type ? [p.type].flat() : ((p.anyOf ?? p.oneOf)?.flatMap(typesOf) ?? ["unknown"]))];
+
 function fieldsOf(schema: Record<string, unknown>): { name: string; type: string; optional: boolean }[] {
-  const properties = (schema.properties ?? {}) as Record<string, { type?: string | string[] }>;
+  const properties = (schema.properties ?? {}) as Record<string, Described>;
   const required = new Set((schema.required ?? []) as string[]);
   return Object.entries(properties).map(([name, p]) => ({
     name,
-    type: Array.isArray(p.type) ? p.type.join(" | ") : (p.type ?? "unknown"),
+    type: typesOf(p).join(" | "),
     optional: !required.has(name),
   }));
 }
@@ -147,7 +156,7 @@ export function runtime(options: RuntimeOptions): Runtime {
         return {
           service: options.service.name,
           revision,
-          functions: operations.map((o) => ({ name: nameOf(o), description: o.description, input: fieldsOf(o.inputSchema), source: options.sources?.[o.service] ?? "src/api.ts" })),
+          functions: operations.map((o) => ({ name: nameOf(o), description: o.description, input: fieldsOf(o.inputSchema), method: o.method, path: o.path, source: options.sources?.[o.service] ?? "src/api.ts" })),
           readModels: await Promise.all(
             readModels.map(async (m) => ({
               name: m.name,

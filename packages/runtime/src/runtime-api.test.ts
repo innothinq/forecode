@@ -69,7 +69,7 @@ function notes(options: { snapshot: boolean }) {
     notes: {
       write: fn({
         description: "Writes a note.",
-        input: z.object({ text: z.string().min(1), tag: z.string().optional() }),
+        input: z.object({ text: z.string().min(1), tag: z.string().optional(), due: z.string().nullable().optional() }),
         handle: async ({ text }, { actor }) => {
           if (text === "nope") throw new RuleError("note.text", "Not this text.");
           if (text === "boom") throw new Error("disk full");
@@ -186,7 +186,10 @@ describe("runtime API: operations", () => {
           input: [
             { name: "text", type: "string", optional: false },
             { name: "tag", type: "string", optional: true },
+            { name: "due", type: "string | null", optional: true },
           ],
+          method: "POST",
+          path: "/api/notes/write",
         },
         { name: "notes.via" },
       ],

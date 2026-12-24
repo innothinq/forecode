@@ -152,7 +152,7 @@ function compile(path: string) {
   return { regex: new RegExp(`^${source}/?$`), names };
 }
 
-type Property = { type?: string | string[]; items?: Property };
+type Property = { type?: string | string[]; items?: Property; anyOf?: Property[] };
 
 /**
  * A query string as the input's types say: `limit=5` a number, `exact=false` a boolean, `works=a,b`,
@@ -160,6 +160,8 @@ type Property = { type?: string | string[]; items?: Property };
  */
 function fromQuery(params: URLSearchParams, schema: Record<string, unknown>): Record<string, unknown> {
   const properties = (schema.properties ?? {}) as Record<string, Property>;
+  /** A nullable field is given as alternatives: the one that is not null counts. */
+  const known = (p: Property | undefined): Property | undefined => p?.anyOf?.find((one) => one.type !== "null") ?? p;
   const typeOf = (p: Property | undefined) => [p?.type ?? []].flat().find((t) => t !== "null");
   const value = (text: string, p: Property | undefined): unknown => {
     const type = typeOf(p);
@@ -179,7 +181,7 @@ function fromQuery(params: URLSearchParams, schema: Record<string, unknown>): Re
   };
   const raw: Record<string, unknown> = {};
   for (const key of new Set(params.keys())) {
-    const p = properties[key];
+    const p = known(properties[key]);
     const all = params.getAll(key);
     raw[key] = typeOf(p) === "array" ? list(all, p) : value(all.at(-1)!, p);
   }
