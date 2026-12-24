@@ -21,6 +21,12 @@ describe("kubernetes manifests", () => {
     expect(kinds).toEqual(["Namespace", "Deployment", "Service", "Gateway", "HTTPRoute", "HTTPRoute", "HTTPRoute", "CronJob"]);
   });
 
+  it("lets a pod serve on for a moment when it is replaced; a job ends at once", () => {
+    expect(container.lifecycle).toEqual({ preStop: { sleep: { seconds: 5 } } });
+    const job = manifests.find((m) => m.kind === "CronJob") as any;
+    expect(job.spec.jobTemplate.spec.template.spec.containers[0]).not.toHaveProperty("lifecycle");
+  });
+
   it("labels the namespace so the platform lets it reach what it uses, and enforces restricted pods", () => {
     const namespace = manifests.find((m) => m.kind === "Namespace") as any;
     expect(namespace.metadata.labels).toMatchObject({ "platform/postgres": "allowed", "pod-security.kubernetes.io/enforce": "restricted" });

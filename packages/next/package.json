@@ -1,6 +1,6 @@
 {
   "name": "@forecode/next",
-  "version": "2.0.0-alpha.5",
+  "version": "2.0.0-alpha.6",
   "description": "A forecode use case as a Next.js route handler",
   "license": "Apache-2.0",
   "type": "module",

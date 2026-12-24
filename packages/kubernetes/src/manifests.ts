@@ -61,6 +61,8 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
     },
     // Checked every second, so a rollout waits for no probe interval.
     readinessProbe: { httpGet: { path: service.health ?? "/api/health", port: "http" }, periodSeconds: 1, failureThreshold: 3 },
+    // Gateways send to a pod a moment longer than it is wanted: it serves on before it is told to stop.
+    lifecycle: { preStop: { sleep: { seconds: 5 } } },
     securityContext: { runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } },
   };
   const podSpec = {
@@ -156,7 +158,7 @@ export function kubernetesManifests(service: ServiceDescriptor, target: Kubernet
             backoffLimit: 1,
             template: {
               metadata: { labels },
-              spec: { ...podSpec, restartPolicy: "Never", containers: [{ ...container, name: job.name, command: job.command, readinessProbe: undefined, ports: undefined }] },
+              spec: { ...podSpec, restartPolicy: "Never", containers: [{ ...container, name: job.name, command: job.command, readinessProbe: undefined, lifecycle: undefined, ports: undefined }] },
             },
           },
         },
