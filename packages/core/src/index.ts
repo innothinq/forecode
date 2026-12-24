@@ -5,3 +5,4 @@ export * from "./aggregate.ts";
 export * from "./projection.ts";
 export * from "./ports.ts";
 export * from "./service.ts";
+export * from "./spec.ts";

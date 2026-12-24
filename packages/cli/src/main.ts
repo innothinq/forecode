@@ -4,12 +4,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connect, loadSettings, saveSettings, type Cluster, type Environment } from "./connect.ts";
+import { check, specOf, tellSpec } from "./check.ts";
 import { newService } from "./scaffold.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
 
   forecode test [--local] [vitest args]      run the tests: in memory (fast) or on the local adapter
   forecode watch                              tests in memory on every save
+  forecode check                              types, tests and spec, side by side: before a commit, in CI and in the image
+  forecode spec                               the criteria of specs/ no test names, and tests of criteria that are gone
   forecode dev [--persist]                    next dev in memory, or kept in .forecode/{db,data,mail,secrets}
   forecode new <name>                         a new service: domain, application, tests, forecode.service.ts
   forecode manifests --image <ref> [--out f]  what the target needs, from forecode.service.ts
@@ -64,6 +67,13 @@ export async function main(argv: string[]): Promise<number> {
     case "test": {
       const adapter = flag(args, "--local") ? "local" : "memory";
       return run("npx", ["vitest", "run", ...args], { FORECODE_ADAPTER: adapter });
+    }
+    case "check":
+      return check(process.cwd());
+    case "spec": {
+      const { ok, text } = tellSpec(await specOf(process.cwd()));
+      console.log(text);
+      return ok ? 0 : 1;
     }
     case "watch":
       return run("npx", ["vitest", ...args], { FORECODE_ADAPTER: "memory" });

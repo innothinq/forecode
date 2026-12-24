@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, loadSettings, runtimeUrl, saveSettings } from "./connect.ts";
+import { specOf, tellSpec } from "./check.ts";
 import { main } from "./main.ts";
 import { newService } from "./scaffold.ts";
 
@@ -18,6 +19,9 @@ describe("forecode CLI", () => {
     expect(await readFile(join(service, "forecode.service.ts"), "utf8")).toContain(`name: "accounts"`);
     expect(await readFile(join(service, "src/domain/accounts.ts"), "utf8")).toContain("RuleError");
     expect(await readFile(join(service, "test/accounts.test.ts"), "utf8")).toContain("testPorts");
+    expect(tellSpec(await specOf(service))).toEqual({ ok: true, text: "1 requirements, 1 of 1 criteria tested" });
+    await rm(join(service, "test/accounts.test.ts"));
+    expect(tellSpec(await specOf(service))).toEqual({ ok: false, text: "ACC-001-AC1: no test names it\n1 requirements, 0 of 1 criteria tested" });
     await expect(newService(join(dir, "accounts"), "accounts")).rejects.toThrow(/exists/);
     await expect(newService(join(dir, "Bad_Name"), "Bad_Name")).rejects.toThrow(/lower case/);
   });

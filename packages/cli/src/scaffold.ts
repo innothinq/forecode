@@ -3,7 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** The version of forecode a new service starts with. */
-const VERSION = "2.0.0-alpha.5";
+const VERSION = "2.0.0-alpha.8";
+
+/** `ACC` for `accounts`: the letters its requirements start with. */
+const prefix = (name: string) => name.replace(/[^a-z]/g, "").slice(0, 3).toUpperCase().padEnd(2, "X");
 
 const pascal = (name: string) => name.replace(/(^|-)([a-z])/g, (_, __, c: string) => c.toUpperCase());
 
@@ -16,7 +19,7 @@ export function serviceFiles(name: string): Record<string, string> {
         name,
         private: true,
         type: "module",
-        scripts: { test: "forecode test", "test:local": "forecode test --local", dev: "forecode dev" },
+        scripts: { check: "forecode check", test: "forecode test", "test:local": "forecode test --local", dev: "forecode dev" },
         dependencies: { "@forecode/core": VERSION, "@forecode/runtime": VERSION, "@forecode/api": VERSION, "@forecode/kubernetes": VERSION },
         devDependencies: { "@forecode/cli": VERSION, "@forecode/local": VERSION, vitest: "3.0.5", typescript: "5.7.3" },
       },
@@ -31,6 +34,16 @@ export default defineService({
   routes: ["${name}.example.com"],
   uses: { database: true },
 });
+`,
+    "specs/README.md": `# ${Type}
+
+What ${name} does, with IDs that stay. Tests name the criteria they prove; \`forecode check\` finds the ones without.
+
+## ${prefix(name)}-001 Create a ${name}
+
+As a user I want to create a ${name} with a title, so that I find it again.
+
+- ${prefix(name)}-001-AC1: A ${name} has a title; without one it is refused.
 `,
     [`src/domain/${name}.ts`]: `import { RuleError, type Model } from "@forecode/core";
 
@@ -70,11 +83,12 @@ export function ${name.replace(/-/g, "_")}(ports: Ports) {
 import { testPorts } from "@forecode/runtime";
 import { ${name.replace(/-/g, "_")} } from "../src/application/${name}.ts";
 
-it("creates a ${name}", async () => {
+it("${prefix(name)}-001-AC1: a ${name} has a title", async () => {
   const ports = await testPorts();
   const app = ${name.replace(/-/g, "_")}(ports);
   const id = await app.create("Erster Titel", { id: "u1", origin: "person" });
   expect(await app.get(id)).toEqual({ title: "Erster Titel" });
+  await expect(app.create(" ", { id: "u1", origin: "person" })).rejects.toMatchObject({ rule: "title_required" });
   await ports.close();
 });
 `,
