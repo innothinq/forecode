@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** The version of forecode a new service starts with. */
-const VERSION = "2.0.0-alpha.8";
+const VERSION = "2.0.0-alpha.9";
 
 /** `ACC` for `accounts`: the letters its requirements start with. */
 const prefix = (name: string) => name.replace(/[^a-z]/g, "").slice(0, 3).toUpperCase().padEnd(2, "X");

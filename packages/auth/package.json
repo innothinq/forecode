@@ -1,6 +1,6 @@
 {
   "name": "@forecode/auth",
-  "version": "2.0.0-alpha.8",
+  "version": "2.0.0-alpha.9",
   "description": "How a forecode service finds its caller",
   "license": "Apache-2.0",
   "type": "module",
