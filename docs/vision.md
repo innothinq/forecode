@@ -37,11 +37,9 @@ developer), the price of running it in forecode cloud, and the platform's licenc
 ### 1. Requirements and specs (in the repository)
 
 The spec of a product is text in the repository, reviewed in pull requests, as it is often done today:
-`spec.md` for the text, `requirements.yaml` as the register (requirement → level → acceptance IDs →
-decisions → implementation and test references → status), decisions as ADRs.
+Markdown in `specs/` with stable IDs, which tests name; decisions as ADRs. There is no register beside the text.
 
-- `forecode spec check`: every requirement has acceptance IDs, every acceptance ID a test that names
-  it, every status matches its tests (a `spec:check`, generalized).
+- `forecode spec`: every acceptance ID has a test that names it, and no test names one that is not there.
 - The platform shows the register, its coverage and its history; an AI reads and proposes changes
   through MCP; a change is still a pull request.
 
@@ -117,12 +115,12 @@ mapped to HTTP, MCP and the SDK. The platform is the first and largest test of t
 
 1. **A first product as the customer:** deploy its sign-in and the next services with forecode; canary by the
    CLI; the shared CI workflow.
-2. **Spec check** in the CLI; the `Search`, `Flags` and `Notify` ports with local
-   adapters (`Search`: OpenSearch in the cluster, an index of its own in a shared AOSS collection on AWS).
-3. **Platform, first slice:** releases with canary and promotion, flags, channels out; on
-   `@forecode/identity`.
-4. **Specs and backlog** in the platform; channels in.
-5. **Editor**, once it is clear what users miss in their IDE.
+2. **Spec check** in the CLI (`forecode spec`, `forecode check`). Flags and messages are asked of the platform by a
+   service with its own credential: no ports, and no search until a service needs one.
+3. **Platform, first slice:** every rollout is a release, a way back to an earlier version, flags for gradual
+   exposure, channels out; on `@forecode/identity`.
+4. **Specs and backlog** in the platform, read from the repository; messages link into it.
+5. **Editor** for TypeScript, TSX and Rust in the platform.
 6. **AWS** as a second target.
 
 ## Risks
