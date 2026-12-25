@@ -1,0 +1,40 @@
+# Checks a forecode service: types, tests and spec, side by side. In the service's repository:
+#
+#   on: [push, pull_request]
+#   jobs:
+#     check:
+#       uses: innothinq/forecode/.github/workflows/service.yml@v2
+name: Service
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: The folder of the service.
+        type: string
+        default: .
+      node-version:
+        type: string
+        default: "24"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      # the package manager is the one the lockfile belongs to
+      - run: |
+          if [ -f pnpm-lock.yaml ]; then npm install -g corepack@latest && corepack enable && corepack pnpm install --frozen-lockfile
+          else npm ci; fi
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      - run: npx --no-install forecode check
