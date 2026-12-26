@@ -1,7 +1,14 @@
 {
   "name": "@forecode/runtime",
   "version": "2.0.0-alpha.9",
-  "description": "Picks the adapter (memory, local, kubernetes, …) for where a forecode service runs, and serves its runtime API to the platform",
+  "description": "Gives a forecode service its database, mail and storage for where it runs: memory, laptop or Kubernetes",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "runtime",
+    "ports-and-adapters",
+    "adapter"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +16,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/runtime"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/runtime#readme",
   "engines": {
     "node": ">=22.18"
   },

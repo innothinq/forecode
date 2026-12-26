@@ -1,7 +1,14 @@
 {
   "name": "@forecode/local",
   "version": "2.0.0-alpha.9",
-  "description": "The local adapter: the cluster on a laptop, with nothing to start",
+  "description": "Runs a forecode service on your laptop with PostgreSQL in-process, without Docker",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "pglite",
+    "postgresql",
+    "local-development"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +16,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/local"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/local#readme",
   "engines": {
     "node": ">=22.18"
   },

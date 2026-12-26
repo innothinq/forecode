@@ -1,15 +1,26 @@
 # @forecode/runtime
 
-Picks the adapter for where a service runs.
+Gives a forecode service its ports for where it runs, so the service itself never knows.
 
-```ts
-const ports = await createPorts(); // FORECODE_ADAPTER: memory | local | kubernetes | <name>
+```sh
+npm install @forecode/runtime@next
 ```
 
-`memory` and `local` for tests and the laptop, `kubernetes` in the cluster, any other name loads
-`@forecode/<name>`. `testPorts()` gives fresh ports per test, in memory or on the local adapter.
+```ts
+import { createPorts, testPorts } from "@forecode/runtime";
 
-Part of [forecode](https://github.com/innothinq/forecode): write the domain, forecode does the rest. Apache-2.0.
+const ports = await createPorts(); // in the service: as FORECODE_ADAPTER says
+const fresh = await testPorts();   // in a test: empty ports, nothing on disk
+```
+
+| `FORECODE_ADAPTER` | Runs on |
+| --- | --- |
+| `memory` | memory, for tests and a quick local run |
+| `local` | PostgreSQL in-process and folders, for your laptop |
+| `kubernetes` | PostgreSQL, NATS and SMTP, in a cluster |
+| any other name | the package `@forecode/<name>`, once installed |
+
+`forecode test` and `forecode dev` set it for you.
 
 ## The runtime API
 
@@ -63,3 +74,9 @@ const projector = new Projector(ports.log, ports.store, [readingModel.projection
 `migrate` moves a read model to another version: by the snapshot migrations of every step between them
 when each has one, else rebuilt at the target from the event log. Run it when the service is quiet:
 replicas pick up the new version on their next event.
+
+## About forecode
+
+[forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
+current version. Apache-2.0.

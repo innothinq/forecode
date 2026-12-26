@@ -1,7 +1,14 @@
 {
   "name": "@forecode/next",
   "version": "2.0.0-alpha.9",
-  "description": "A forecode use case as a Next.js route handler",
+  "description": "A use case as a Next.js route handler: checked input, a known caller, errors as the right status",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "nextjs",
+    "route-handler",
+    "api"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +16,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/next"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/next#readme",
   "engines": {
     "node": ">=22.18"
   },

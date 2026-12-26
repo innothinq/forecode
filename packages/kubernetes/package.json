@@ -1,7 +1,16 @@
 {
   "name": "@forecode/kubernetes",
   "version": "2.0.0-alpha.9",
-  "description": "The Kubernetes adapter: PostgreSQL, mail, secrets and the manifests of a forecode service",
+  "description": "Runs a forecode service on Kubernetes: PostgreSQL, NATS, SMTP and the manifests from one small file",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "kubernetes",
+    "postgresql",
+    "nats",
+    "gateway-api",
+    "deploy"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +18,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/kubernetes"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/kubernetes#readme",
   "engines": {
     "node": ">=22.18"
   },

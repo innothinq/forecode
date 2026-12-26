@@ -1,7 +1,16 @@
 {
   "name": "@forecode/cli",
   "version": "2.0.0-alpha.9",
-  "description": "forecode: test, run locally and deploy services",
+  "description": "The forecode command: create, test, run and deploy small TypeScript services",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "cli",
+    "scaffold",
+    "testing",
+    "kubernetes",
+    "deploy"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +18,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/cli#readme",
   "engines": {
     "node": ">=22.18"
   },

@@ -1,7 +1,17 @@
 {
   "name": "@forecode/api",
   "version": "2.0.0-alpha.9",
-  "description": "A service's API as named functions: HTTP routes, MCP tools and a typed client",
+  "description": "Describe a function once, get an HTTP route, an MCP tool for AI assistants and a typed client",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "mcp",
+    "model-context-protocol",
+    "api",
+    "rest",
+    "zod",
+    "typed-client"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +19,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/api"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/api#readme",
   "engines": {
     "node": ">=22.18"
   },
