@@ -1,98 +1,147 @@
 # forecode
 
-Write the domain. forecode does the rest.
+[![npm](https://img.shields.io/npm/v/@forecode/core/next?label=%40forecode%2Fcore)](https://www.npmjs.com/package/@forecode/core)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 
-A service written with forecode holds its domain and its use cases, nothing else. Databases, events,
-storage, mail, deployment: each is a **port** the service is given, implemented by an **adapter** that
-fits where it runs. The same service, with the same tests, runs in memory on a laptop, on PostgreSQL
-and NATS in Kubernetes, and later on DynamoDB and SQS in AWS.
+**Write the domain. forecode does the rest.**
 
-Where it goes: [docs/vision.md](docs/vision.md).
+forecode is a TypeScript framework and CLI for small backend services. You write the rules of your domain and
+its use cases as plain functions. From them you get:
 
-forecode v2 is a kit for small, domain-driven services.
-Of the first draft only the idea remains; Tigris, TypeORM, SvelteKit and the global SDK are gone.
+- **an HTTP API, tools for AI assistants (MCP) and a typed client**, all from one definition;
+- **a history of every change**: who or which AI did what, in an append-only event log;
+- **tests in milliseconds**, in memory, and the same tests on PostgreSQL without Docker;
+- **a deployment to Kubernetes** from one small file, without a Helm chart.
 
-## Principles
+Your code never names a database, a mail server or a cloud. It uses **ports** (store, event log, storage, mail …), and
+an **adapter** fills them in for where the service runs: memory, your laptop or a cluster.
 
-- **Ports, not globals.** A service is composed with the ports it needs (`readings(ports)`); it imports
-  no database client, no `user`, no environment.
-- **Data by fields.** A collection declares its key field and the fields it is found by. PostgreSQL
-  makes it a table with a column and an index per field (plain SQL to read), DynamoDB a table with a
-  global secondary index per field. Anything else (full text, several filters) is search, a port of
-  its own (OpenSearch in the cluster, an index in a shared AOSS collection on AWS).
-- **Event log first.** Every change is an event, appended and never changed. Read models are
-  projections; history is read from the log; integration events go out from it.
-- **Same tests everywhere.** Every port has a conformance suite every adapter must pass. Use cases are
-  tested once and run in memory and on PostgreSQL.
-- **Infrastructure is a description.** `forecode.service.ts` says what the service needs; forecode
-  renders it for the target. The infrastructure repository holds the platform, no service's config.
-- **Small services.** Less code per service means less to read, for people and for an AI's context.
+> **Status: alpha.** The API can still change between versions. Install with the tag `@next`: without it npm gives an older alpha.
 
-## Fast
+## Quick start
 
-| | How | Time |
-| --- | --- | --- |
-| Use-case tests | `forecode test`: in-memory adapters | milliseconds (5 tests of the example: 7 ms) |
-| On the local adapter | `forecode test --local`: PostgreSQL in-process, no Docker | ~0.4 s per fresh database |
-| Local run | `forecode dev`: `next dev` in memory; `--persist` keeps everything in `.forecode/`: `db/` (PGlite), `data/` (what S3 holds), `mail/` (`.eml`), `secrets/` (a file per secret); mail and its links are printed | no containers to start |
-| Deployment | `forecode deploy --image …`: manifests from the descriptor to `kubectl` | one command, no chart to maintain |
+You need Node 22.18 or later.
 
-## Packages
-
-A service uses the ports and the data API of `core`; **the technology is always the adapter's**:
-
-| Adapter | For | Database | Mail | Secrets |
-| --- | --- | --- | --- | --- |
-| `@forecode/memory` | tests | in memory | kept | given |
-| `@forecode/local` | the laptop | PostgreSQL in-process (PGlite) | printed, `.eml` | files |
-| `@forecode/kubernetes` | the cluster | PostgreSQL | `mail-url` | the environment |
-| `@forecode/aws` (planned, licensed) | AWS | DynamoDB | SES | Secrets Manager |
-
-| Package | Contents |
-| --- | --- |
-| `@forecode/core` | ports, data by fields, event log, aggregates, projections, `defineService` |
-| `@forecode/runtime` | picks the adapter: `FORECODE_ADAPTER=memory|local|kubernetes|<name>` |
-| `@forecode/conformance` | the contract of every port as a test suite |
-| `@forecode/api` | a service's API as named functions: HTTP routes, MCP tools, a typed client (the SDK) |
-| `@forecode/next` | a use case as a Next.js route handler |
-| `@forecode/auth` | how a service finds its caller (person or AI, roles, scopes) |
-| `@forecode/identity` | the sign-in service: OIDC issuer, links by mail, admission, roles, personal tokens |
-| `@forecode/cli` | `forecode test | watch | dev | new | manifests | deploy` |
-
-Each package has its own README.
-
-## A service
-
-```ts
-// src/domain/reading.ts: rules, no infrastructure
-export const decide = {
-  add(state: Reading | undefined, passage: Passage): ReadingEvent[] {
-    if (state?.passages.some((p) => p.address === passage.address)) throw new RuleError("duplicate", "Diese Stelle ist schon in der Lesung.");
-    return [{ type: "passage.added", payload: passage }];
-  },
-};
-
-// src/application/readings.ts: use cases on ports
-export function readings(ports: Ports) {
-  return {
-    addPassage: (id: string, passage: Passage, actor: Actor) =>
-      execute(ports.log, readingModel, id, (s) => decide.add(s, passage), { actor }),
-  };
-}
-
-// app/api/readings/[id]/passages/route.ts: Next.js
-export const POST = route({ actor, input: schema, handle: ({ id, ...p }, { actor }) => app.addPassage(id, p, actor!) });
-
-// forecode.service.ts: what the service needs, by meaning; the target's adapter does the rest
-export default defineService({ name: "readings", routes: ["readings.example.com"], uses: { database: true, bus: true } });
+```sh
+npx @forecode/cli@next new notes
+cd notes
+npm install
+npx forecode test          # in memory, in milliseconds
+npx forecode test --local  # the same tests on PostgreSQL, in-process
 ```
 
-The complete example is in [`examples/readings`](examples/readings): a reading of passages of
-books, with history per person or AI, a read model per owner, and HTTP routes.
+You now have a service that works:
 
-## API mapping
+```
+notes/
+  src/domain/notes.ts        the rules: pure functions, no infrastructure
+  src/application/notes.ts   the use cases, on ports
+  test/notes.test.ts         tests that name the criteria they prove
+  specs/README.md            what the service does, as numbered criteria
+  forecode.service.ts        what it needs to run
+```
 
-A function's name says what it does; forecode maps it once to HTTP, MCP and the client:
+## How it works
+
+### 1. Rules
+
+A command looks at the state and answers with events, or refuses. Nothing else happens here.
+
+```ts
+// src/domain/notes.ts
+export const notesModel: Model<Notes | undefined, NotesEvent> = {
+  stream: "notes",
+  initial: undefined,
+  evolve: (_state, event) => ({ title: event.payload.title }),
+};
+
+export function create(state: Notes | undefined, title: string): NotesEvent[] {
+  if (state) throw new RuleError("exists", "This note exists already.");
+  if (!title.trim()) throw new RuleError("title_required", "Please give a title.");
+  return [{ type: "notes.created", payload: { title: title.trim() } }];
+}
+```
+
+### 2. Use cases
+
+`execute` loads the state from the event log, runs the rule and appends its events. The ports come in as an argument.
+
+```ts
+// src/application/notes.ts
+export function notes(ports: Ports) {
+  return {
+    async create(title: string, actor: Actor) {
+      const id = ports.ids.next();
+      await execute(ports.log, notesModel, id, (s) => create(s, title), { actor, mustExist: false });
+      return id;
+    },
+    get: async (id: string) => (await load(ports.log, notesModel, id)).state,
+  };
+}
+```
+
+### 3. An API
+
+Install [Zod](https://zod.dev) (`npm install zod@4`) and give the use cases names, descriptions and inputs:
+
+```ts
+// src/api.ts
+export const notesApi = (ports: Ports) => {
+  const app = notes(ports);
+  return defineApi({
+    notes: {
+      create: fn({
+        description: "Creates a note with a title",
+        input: z.object({ title: z.string() }),
+        handle: async ({ title }, { actor }) => ({ id: await app.create(title, actor!) }),
+      }),
+      get: fn({
+        public: true, // no sign-in needed
+        description: "A note by its ID",
+        input: z.object({ id: z.string() }),
+        handle: ({ id }) => app.get(id),
+      }),
+    },
+  });
+};
+```
+
+```ts
+const api = notesApi(await createPorts());
+
+handler(api, { actor });               // HTTP: POST /api/notes, GET /api/notes/{id}
+mcp(api, { name: "notes", actor });    // MCP tools: notes_create, notes_get
+
+const client = createClient<typeof api>(contract(api), { baseUrl, token });
+await client.notes.get({ id });        // typed from the same definition
+```
+
+`handler` and `mcp` are functions from a web `Request` to a `Response`, so they fit Next.js, Hono, Bun, Deno or a small
+Node server. `actor` finds the caller of a request; see [`@forecode/auth`](packages/auth).
+
+### 4. Run and deploy
+
+```ts
+// forecode.service.ts
+export default defineService({
+  name: "notes",
+  routes: ["notes.example.com"],
+  uses: { database: true },
+});
+```
+
+```sh
+npx forecode manifests --image ghcr.io/you/notes:1.0.0        # look at what would be deployed
+npx forecode deploy --image ghcr.io/you/notes:1.0.0           # a dry run against your cluster
+npx forecode deploy --image ghcr.io/you/notes:1.0.0 --apply   # deploy
+```
+
+You build the image yourself. The cluster needs a Gateway API controller, cert-manager and a PostgreSQL to connect to; see
+[`@forecode/kubernetes`](packages/kubernetes).
+
+A larger example, with read models and callers, is in [`examples/readings`](examples/readings).
+
+## Names become routes and tools
 
 | Function | HTTP | MCP tool |
 | --- | --- | --- |
@@ -102,33 +151,70 @@ A function's name says what it does; forecode maps it once to HTTP, MCP and the 
 | `readings.addPassage` | `POST /api/readings/{id}/add-passage` | `readings_add_passage` |
 | `readings.removePassage` | `DELETE /api/readings/{id}/remove-passage` | `readings_remove_passage`, destructive |
 
-`get list find search mine history count` read, `delete remove` delete, everything else changes; an
-`id` in the input goes into the path; `http: { method, path }` overrides. The Zod input becomes the
-JSON schema of the MCP tool and the type of the client:
+`get list find search mine history count` read, `delete remove` delete, everything else changes. An `id` in the input goes
+into the path; `http: { method, path }` overrides the route.
 
-```ts
-export const api = defineApi({ readings: { addPassage: fn({ description, input, handle }) } });
-export const { GET, POST, DELETE } = routes(handler(api, { actor }));     // app/api/[...path]/route.ts
-export const POST = mcp(api, { name: "readings", actor });                 // app/mcp/route.ts
-const sdk = createClient<typeof api>(contract, { baseUrl, token });       // in another service
-await sdk.readings.addPassage({ id, address: "essays/25/6b#3" });
-```
+## Commands
 
-## Install
+| Command | Does |
+| --- | --- |
+| `forecode new <name>` | creates a service with domain, use case, test and spec |
+| `forecode test [--local]` | runs the tests in memory, or on PostgreSQL in-process |
+| `forecode watch` | runs the tests on every save |
+| `forecode check` | types (with a `tsconfig.json`), tests and spec, before a commit or in CI |
+| `forecode spec` | lists criteria without a test and tests of criteria that are gone |
+| `forecode dev [--persist]` | runs a Next.js service in memory, or keeps its data in `.forecode/` |
+| `forecode manifests`, `forecode deploy` | renders or applies the Kubernetes manifests |
+| `forecode connect` | registers the service with [forecode.dev](https://forecode.dev), which is optional |
+
+## Packages
+
+Most services need `core`, `runtime`, `api` and the CLI:
 
 ```sh
-pnpm add @forecode/core @forecode/runtime @forecode/api
-pnpm add -D @forecode/cli
+npm install @forecode/core@next @forecode/runtime@next @forecode/api@next zod@4
+npm install -D @forecode/cli@next vitest
 ```
 
-Node 22.18 or later. Packages are published as `2.0.0-alpha.N` under the npm tag `next` until v2 is stable.
+| Package | What it is for |
+| --- | --- |
+| [`@forecode/core`](packages/core) | ports, collections, event log, rules, projections, `defineService` |
+| [`@forecode/runtime`](packages/runtime) | picks the adapter for where the service runs |
+| [`@forecode/api`](packages/api) | HTTP, MCP and a typed client from named functions |
+| [`@forecode/cli`](packages/cli) | the `forecode` command |
+| [`@forecode/next`](packages/next) | one use case as a Next.js route handler |
+| [`@forecode/auth`](packages/auth) | finds the caller: a person, an AI or a service |
+| [`@forecode/identity`](packages/identity) | a sign-in service of your own: links by mail, roles, personal tokens |
+| [`@forecode/conformance`](packages/conformance) | test suites for adapters you write |
 
-## Licence
+The adapters:
 
-Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Contributions need the
-[Contributor License Agreement](CLA.md) once; see [CONTRIBUTING](CONTRIBUTING.md).
+| Adapter | For | Database | Events between services | Files | Mail | Secrets |
+| --- | --- | --- | --- | --- | --- | --- |
+| [`@forecode/memory`](packages/memory) | tests | in memory | in memory | in memory | kept for the test | given |
+| [`@forecode/local`](packages/local) | your laptop | PostgreSQL in-process (PGlite) | in memory | a folder | printed, `.eml` | files |
+| [`@forecode/kubernetes`](packages/kubernetes) | a cluster | PostgreSQL | NATS JetStream, through forecode.dev | not yet: in memory, lost on a restart | SMTP | environment |
+
+An adapter for AWS and a port for full-text search are planned; see the [vision](docs/vision.md).
+
+## Is it for you?
+
+It fits if you write several small services with real rules, want to know who changed what, or want people and AI
+assistants to use the same functions.
+
+It does not fit if you need a stable API today, or your service is mostly forms on tables without rules of its own.
+
+## Principles
+
+- **Ports, not globals.** A service gets what it needs as arguments; it imports no database client and reads no environment.
+- **The event log first.** Changes are events, appended and never changed. Read models are built from them, and can be rebuilt.
+- **Data by fields.** A collection names the fields it is found by; PostgreSQL makes them columns and indexes.
+- **The same tests everywhere.** Every adapter passes the same conformance suites.
+- **Small services.** Less code to read, for people and for an AI's context.
 
 ## Development
+
+To work on forecode itself:
 
 ```sh
 pnpm install
@@ -138,3 +224,8 @@ pnpm typecheck
 pnpm build            # dist/ of every package (JavaScript and types)
 pnpm forecode help
 ```
+
+## Licence
+
+Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Contributions need the
+[Contributor License Agreement](CLA.md) once; see [CONTRIBUTING](CONTRIBUTING.md).

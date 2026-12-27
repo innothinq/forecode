@@ -1,7 +1,14 @@
 {
   "name": "@forecode/conformance",
   "version": "2.0.0-alpha.9",
-  "description": "The contract of every forecode port as a test suite",
+  "description": "Test suites for adapters of forecode: what a store, event log, storage or bus must do",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "testing",
+    "conformance",
+    "vitest"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +16,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/conformance"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/conformance#readme",
   "engines": {
     "node": ">=22.18"
   },

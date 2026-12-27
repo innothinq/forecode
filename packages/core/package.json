@@ -1,7 +1,16 @@
 {
   "name": "@forecode/core",
   "version": "2.0.0-alpha.9",
-  "description": "Ports, data by access pattern, event log, aggregates and projections",
+  "description": "Write a service's rules and use cases without naming a database or cloud: ports, event log, collections and projections",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "event-sourcing",
+    "ddd",
+    "ports-and-adapters",
+    "hexagonal-architecture",
+    "domain-driven-design"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +18,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/core#readme",
   "engines": {
     "node": ">=22.18"
   },

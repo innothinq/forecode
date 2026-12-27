@@ -1,7 +1,14 @@
 {
   "name": "@forecode/auth",
   "version": "2.0.0-alpha.9",
-  "description": "How a forecode service finds its caller",
+  "description": "Tells a forecode service who is calling: a person, an AI with a token or another service",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "authentication",
+    "oidc",
+    "api-tokens"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +16,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/auth"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/auth#readme",
   "engines": {
     "node": ">=22.18"
   },

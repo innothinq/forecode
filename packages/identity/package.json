@@ -1,7 +1,16 @@
 {
   "name": "@forecode/identity",
   "version": "2.0.0-alpha.9",
-  "description": "Sign-in by link: an OIDC issuer with admission, roles and personal tokens",
+  "description": "A sign-in service of your own: links by mail instead of passwords, OIDC, roles and personal tokens",
+  "keywords": [
+    "forecode",
+    "typescript",
+    "oidc",
+    "openid-connect",
+    "passwordless",
+    "magic-link",
+    "identity-provider"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -9,7 +18,7 @@
     "url": "git+https://github.com/innothinq/forecode.git",
     "directory": "packages/identity"
   },
-  "homepage": "https://github.com/innothinq/forecode#readme",
+  "homepage": "https://github.com/innothinq/forecode/tree/main/packages/identity#readme",
   "engines": {
     "node": ">=22.18"
   },
