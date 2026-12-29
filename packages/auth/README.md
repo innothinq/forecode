@@ -22,6 +22,7 @@ What a caller may do is a rule of your domain.
 | | |
 | --- | --- |
 | `identityAuthenticator` | people and personal tokens of a [`@forecode/identity`](https://www.npmjs.com/package/@forecode/identity) service. Answers are kept for 60 seconds, so a revoked token works at most that long |
+| `browserSignIn()` | sign-in in the browser with that identity service: handlers for `/sign-in`, `/auth/callback` and `/sign-out`, and `person(request)`, who is signed in. Only people with a role in the app get in. forecode.dev sets its two settings when the app is connected; without them nobody gets in |
 | `localAuthenticator({ ayse: { roles: ["admin"] } })` | fixed people, for tests and the local run |
 | `serviceAuthenticator`, `serviceTokens` | calls between services connected on forecode.dev |
 | `anyOf(a, b)` | the first that knows the caller |

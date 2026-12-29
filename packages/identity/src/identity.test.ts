@@ -136,8 +136,13 @@ describe("identity: OIDC with magic links", () => {
     // Used once: refused over HTTP (the interaction is finished) and by the link itself.
     expect((await browser.go(link, { method: "POST" })).status).toBe(400);
     expect(await identity.people.useLink(link.split("/").at(-1)!, uid)).toEqual({ error: "used" });
+    // The first sign-in to the app is noted, once.
+    await vi.waitFor(async () => expect((await identity.people.ofApp("atlas"))[0]?.signedInAt).toEqual(expect.any(String)));
+    await identity.people.signedIn(person!.id, "atlas");
     const history = await ports.log.readStream({ type: "person", id: person!.id });
-    expect(history.map((e) => e.type)).toEqual(["person.requested", "person.admitted", "person.roles_granted", "person.signed_in"]);
+    expect(history.map((e) => e.type)).toEqual(["person.requested", "person.admitted", "person.roles_granted", "person.signed_in", "person.app_entered"]);
+    await identity.people.access("bea@example.com", "atlas", ["leser"]);
+    expect(await identity.people.ofApp("atlas")).toMatchObject([{ email: "ayse@example.com" }, { email: "bea@example.com", signedInAt: null }]);
 
     // No event has the address, so erasing the person erases it.
     expect(await identity.people.erase("Ayse@example.com")).toBe(true);

@@ -241,8 +241,9 @@ const PROTOCOL = "2025-06-18";
 /**
  * The API as an MCP server (JSON-RPC over streamable HTTP, answers as JSON): `initialize`,
  * `tools/list`, `tools/call`. A refusal of the domain is a tool error the AI can read and act on.
+ * `instructions`: how to work with the server; clients give them to the AI before its first call.
  */
-export function mcp(api: Api, options: ServeOptions & { name: string; version?: string }): (request: Request) => Promise<Response> {
+export function mcp(api: Api, options: ServeOptions & { name: string; version?: string; instructions?: string }): (request: Request) => Promise<Response> {
   const ops = contract(api);
   const byTool = new Map(ops.map((op) => [op.tool, op]));
   return async (request) => {
@@ -258,7 +259,7 @@ export function mcp(api: Api, options: ServeOptions & { name: string; version?: 
     if (message.id === undefined) return new Response(null, { status: 202 }); // a notification
     switch (message.method) {
       case "initialize":
-        return reply({ protocolVersion: PROTOCOL, capabilities: { tools: {} }, serverInfo: { name: options.name, version: options.version ?? "0.0.0" } });
+        return reply({ protocolVersion: PROTOCOL, capabilities: { tools: {} }, serverInfo: { name: options.name, version: options.version ?? "0.0.0" }, ...(options.instructions ? { instructions: options.instructions } : {}) });
       case "ping":
         return reply({});
       case "tools/list":

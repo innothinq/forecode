@@ -1,6 +1,6 @@
 {
   "name": "@forecode/memory",
-  "version": "2.0.0-alpha.9",
+  "version": "2.0.0-alpha.10",
   "description": "Every port of a forecode service in memory, for tests in milliseconds",
   "keywords": [
     "forecode",

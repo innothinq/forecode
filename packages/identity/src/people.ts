@@ -16,6 +16,8 @@ export interface Person {
   status: Status;
   roles: Record<string, string[]>;
   createdAt: string;
+  /** When they first signed in to each app. */
+  signedIn?: Record<string, string>;
 }
 
 export const people = defineCollection<Person>({
@@ -61,6 +63,14 @@ class Limiter {
     this.hits.set(key, recent);
     return ok;
   }
+}
+
+/** Someone with roles in an app; `signedInAt` is their first sign-in to it, null before. */
+export interface AppPerson {
+  id: string;
+  email: string;
+  roles: string[];
+  signedInAt: string | null;
 }
 
 export type LinkResult = { person: Person } | { error: "invalid" | "used" | "expired" | "not_admitted" };
@@ -163,6 +173,13 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
       return { person };
     },
 
+    /** Notes the first sign-in of a person to an app; later ones change nothing. */
+    async signedIn(id: string, app: string): Promise<void> {
+      const person = await this.byId(id);
+      if (!person || person.signedIn?.[app]) return;
+      await change(person.email, (p) => ({ ...p, signedIn: { ...p.signedIn, [app]: now() } }), "person.app_entered", { app });
+    },
+
     /** An admin admits a request, or invites someone directly. */
     async admit(rawEmail: string, actor?: Actor): Promise<Person> {
       const email = normalizeEmail(rawEmail);
@@ -200,12 +217,12 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
     },
 
     /** The admitted people with roles in the app, by address: their roles in it only, not in other apps. */
-    async ofApp(app: string): Promise<{ id: string; email: string; roles: string[] }[]> {
-      const out: { id: string; email: string; roles: string[] }[] = [];
+    async ofApp(app: string): Promise<AppPerson[]> {
+      const out: AppPerson[] = [];
       let after: string | undefined;
       do {
         const page = await persons.find({ status: "admitted" }, { after, limit: 200 });
-        for (const { value: p } of page.items) if (p.roles[app]?.length) out.push({ id: p.id, email: p.email, roles: p.roles[app]! });
+        for (const { value: p } of page.items) if (p.roles[app]?.length) out.push({ id: p.id, email: p.email, roles: p.roles[app]!, signedInAt: p.signedIn?.[app] ?? null });
         after = page.next;
       } while (after);
       return out.sort((a, b) => a.email.localeCompare(b.email));

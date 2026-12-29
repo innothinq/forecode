@@ -44,7 +44,7 @@ export function identityApi(config: IdentityConfig, people: People, tokens: Toke
         handle: async ({ email }, context) => ({ erased: await people.erase(email, await admin(context)) }),
       }),
       ofApp: fn({
-        description: "The admitted people with roles in an app, by address.",
+        description: "The admitted people with roles in an app, by address, with when they first signed in to it.",
         input: z.object({ app: z.string() }),
         handle: async ({ app }, context) => (await admin(context), people.ofApp(app)),
       }),

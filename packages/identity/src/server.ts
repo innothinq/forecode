@@ -75,6 +75,12 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     },
   } satisfies Configuration);
   provider.proxy = true;
+  // An app got its tokens: the person is in. Not waited for, and a failure keeps nobody out.
+  provider.on("grant.success", (ctx) => {
+    const app = ctx.oidc.client?.clientId;
+    const id = ctx.oidc.entities.Account?.accountId;
+    if (app && id) people.signedIn(id, app).catch((error: unknown) => console.error(JSON.stringify({ level: "error", event: "identity.signInNotNoted", error: String(error) })));
+  });
   const callback = provider.callback();
 
   // The identity's own API takes the access tokens it issued, to any of its apps.

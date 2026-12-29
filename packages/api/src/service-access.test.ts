@@ -23,3 +23,13 @@ it("and over MCP", async () => {
   expect((await call("readings_mine")).result.isError).toBeUndefined();
   expect((await call("readings_create")).result.isError).toBe(true);
 });
+
+it("an MCP client gets the server's instructions when it connects, if there are any", async () => {
+  const connect = async (instructions?: string) => {
+    const handle = mcp(api, { name: "x", actor, ...(instructions ? { instructions } : {}) });
+    const response = await handle(new Request("https://a.example/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }) }));
+    return ((await response.json()) as { result: { instructions?: string } }).result;
+  };
+  expect((await connect("Ask first.")).instructions).toBe("Ask first.");
+  expect(await connect()).not.toHaveProperty("instructions");
+});

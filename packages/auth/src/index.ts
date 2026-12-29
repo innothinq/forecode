@@ -87,3 +87,4 @@ export function localAuthenticator(people: Record<string, { roles?: string[]; sc
 export const callerOf = (authenticator: Authenticator) => (request: Request) => authenticator.authenticate(request);
 
 export * from "./services.ts";
+export * from "./browser.ts";
