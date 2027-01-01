@@ -1,20 +1,37 @@
 # forecode
 
-[![npm](https://img.shields.io/npm/v/@forecode/core/next?label=%40forecode%2Fcore)](https://www.npmjs.com/package/@forecode/core)
+[![npm](https://img.shields.io/npm/v/@forecode/core?label=%40forecode%2Fcore)](https://www.npmjs.com/package/@forecode/core)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 
-**Write the domain. forecode does the rest.**
+**Write only the code that matters.**
 
-forecode is a TypeScript framework and CLI for small backend services. You write the rules of your domain and
-its use cases as plain functions. From them you get:
+A member may borrow three books, not four. That is the code that matters. Around it usually goes everything else: an
+architecture to agree on, a database, an API, a pipeline, a cluster, and lately a way for AI assistants to use it too.
 
-- **an HTTP API, tools for AI assistants (MCP) and a typed client**, all from one definition;
-- **a history of every change**: who or which AI did what, in an append-only event log;
-- **tests in milliseconds**, in memory, and the same tests on PostgreSQL without Docker;
-- **a deployment to Kubernetes** from one small file, without a Helm chart.
+With forecode, this is the part you write:
 
-Your code never names a database, a mail server or a cloud. It uses **ports** (store, event log, storage, mail …), and
-an **adapter** fills them in for where the service runs: memory, your laptop or a cluster.
+```ts
+export function borrow(member: Member, book: string): MemberEvent[] {
+  if (member.books.length >= 3) throw new RuleError("limit", "Three books at a time. Bring one back first.");
+  return [{ type: "member.borrowed", payload: { book } }];
+}
+```
+
+Give it a name and a description, and the rest follows from it:
+
+- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, Claude calls it as a tool. Both hear
+  the same when they ask for a fourth book.
+- **Nothing is forgotten.** A year later you still see who borrowed what, and whether it was a person or an AI.
+- **The architecture is there.** Rules, use cases and infrastructure have their place from the first file, so a new service
+  starts with its first rule, not with a discussion.
+- **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
+  out in seconds without downtime.
+- **Where it runs is not in your code.** An adapter connects it to its surroundings: memory for tests, your laptop,
+  a Kubernetes cluster. One short file says what the service needs. AWS is next: there the same code will use native services
+  such as DynamoDB, without a change.
+- **It stays up to date.** When Next.js fixes a vulnerability, your next deployment has the fix. You do not touch `package.json`.
+
+forecode is a TypeScript framework and a command for small services. It is free and open source.
 
 > **Status: alpha.** The API can still change between versions.
 

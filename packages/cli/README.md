@@ -1,14 +1,39 @@
-# @forecode/cli
+# forecode
 
-The `forecode` command creates a small TypeScript service, tests it in milliseconds, keeps its dependencies new and
-deploys it to Kubernetes. You write the rules of your domain; the command brings the rest.
+**Write only the code that matters.**
 
-- **Start with something that works.** A new service has a rule, a use case, a spec and a test that passes.
-- **Test without Docker.** In memory on every save, or on a real PostgreSQL that runs inside the test process.
-- **No dependency chores.** You name major versions. Each build takes the newest minor versions and refuses known
-  critical or high vulnerabilities.
-- **One file describes how it runs.** `forecode.service.ts` says what the service needs; the command writes the
-  Kubernetes manifests.
+A member may borrow three books, not four. That is the code that matters. Around it usually goes everything else: an
+architecture to agree on, a database, an API, a pipeline, a cluster, and lately a way for AI assistants to use it too.
+
+With forecode, this is the part you write:
+
+```ts
+export function borrow(member: Member, book: string): MemberEvent[] {
+  if (member.books.length >= 3) throw new RuleError("limit", "Three books at a time. Bring one back first.");
+  return [{ type: "member.borrowed", payload: { book } }];
+}
+```
+
+Give it a name and a description, and the rest follows from it:
+
+- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, Claude calls it as a tool. Both hear
+  the same when they ask for a fourth book.
+- **Nothing is forgotten.** A year later you still see who borrowed what, and whether it was a person or an AI.
+- **The architecture is there.** Rules, use cases and infrastructure have their place from the first file, so a new service
+  starts with its first rule, not with a discussion.
+- **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
+  out in seconds without downtime.
+- **Where it runs is not in your code.** An adapter connects it to its surroundings: memory for tests, your laptop,
+  a Kubernetes cluster. One short file says what the service needs. AWS is next: there the same code will use native services
+  such as DynamoDB, without a change.
+- **It stays up to date.** When Next.js fixes a vulnerability, your next deployment has the fix. You do not touch `package.json`.
+
+```sh
+npx @forecode/cli new library
+```
+
+This package is the `forecode` command: it creates a service, tests it, keeps it up to date and deploys it. It is free and
+open source, and works without an account.
 
 > **Alpha.** Commands and files can still change.
 
