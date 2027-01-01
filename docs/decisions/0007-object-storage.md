@@ -1,6 +1,6 @@
 # 0007: Objects are kept in any store that speaks S3
 
-**Status:** proposed, implemented
+**Status:** accepted, since 2.0.0-beta.1
 
 ## Context
 

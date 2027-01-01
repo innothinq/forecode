@@ -2,7 +2,7 @@
 
 What changes for someone who uses forecode. [Versions and what they promise](docs/decisions/0008-stability.md).
 
-## Unreleased
+## 2.0.0-beta.1
 
 ### Breaking
 

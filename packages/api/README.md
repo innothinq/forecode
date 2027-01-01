@@ -71,4 +71,4 @@ has ready ones. Without a caller only functions marked `public` answer, others g
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in beta. Apache-2.0.

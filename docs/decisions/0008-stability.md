@@ -1,6 +1,6 @@
 # 0008: What version 2.0 promises
 
-**Status:** proposed
+**Status:** accepted, since 2.0.0-beta.1
 
 ## Context
 

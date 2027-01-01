@@ -1,6 +1,6 @@
 # 0009: forecode speaks English, and German to who asks for it
 
-**Status:** proposed, implemented
+**Status:** accepted, since 2.0.0-beta.1
 
 ## Context
 

@@ -37,7 +37,7 @@ Give it a name and a description, and the rest follows from it:
 
 forecode is a TypeScript framework and a command for small services. It is free and open source.
 
-> **Status: alpha.** The API can still change between versions.
+> **Status: beta.** The stable API is meant to stay as it is until 2.0.0; a change that is still needed is named in the [changelog](CHANGELOG.md).
 
 ## Quick start
 

@@ -1,6 +1,6 @@
 # 0006: Events of an earlier form are read in the newest one
 
-**Status:** proposed, implemented as experimental
+**Status:** accepted, since 2.0.0-beta.1 (experimental)
 
 ## Context
 
