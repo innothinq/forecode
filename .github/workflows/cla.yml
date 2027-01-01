@@ -3,24 +3,30 @@ on:
   issue_comment:
     types: [created]
   pull_request_target:
-    types: [opened, closed, synchronize]
+    types: [opened, reopened, synchronize]
 
 permissions:
-  actions: write
-  contents: write
+  contents: write # the signatures, on the branch cla-signatures
   pull-requests: write
+  issues: write
   statuses: write
+
+concurrency:
+  group: cla
 
 jobs:
   cla:
     runs-on: ubuntu-latest
-    if: (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA') || github.event_name == 'pull_request_target'
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request && (github.event.comment.body == 'recheck' ||
+      github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
     steps:
-      - uses: contributor-assistant/github-action@v2.6.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The default branch, never the pull request: its code must not run with these permissions.
+      - uses: actions/checkout@v4
         with:
-          path-to-signatures: signatures/cla.json
-          path-to-document: https://github.com/innothinq/forecode/blob/main/CLA.md
-          branch: cla-signatures
-          allowlist: rgevrek,dependabot[bot]
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        with:
+          script: await require('./.github/scripts/cla.cjs')({ github, context, core })
