@@ -5,6 +5,7 @@ app that speaks OIDC can use it.
 
 - **Who gets in:** addresses and domains you allow; anyone else asks, and an admin admits or declines.
 - **Roles per app**, given by admins.
+- **AI agents connect by OAuth:** with a link, a sign-in and a consent; nobody copies a token.
 - **Personal tokens** for AIs and scripts: for one app, with scopes, expiring and revocable.
 
 ```sh
@@ -34,6 +35,20 @@ sign-in; any other address becomes a request that an admin admits or declines. L
 minutes and once, sign in only by a button (mail scanners open links), and answer
 unknown addresses like known ones. Personal tokens are for one app and some scopes, shown once, stored
 hashed, expiring and revocable.
+
+## AI agents
+
+Give an app its MCP address, and agents such as Claude connect with that link alone:
+
+```ts
+apps: { app: { roles: ["reader"], scopes: ["read", "write"], mcp: { url: "https://app.example.org/mcp", scopes: { read: "See what you see", write: "Make changes as you" } } } }
+```
+
+The agent registers itself; the person signs in, sees its name, where it returns and what it asks for, and allows all or
+part of it, for 90 days. To the app it is the person's AI (`origin: "ai"`), never the person. Connections are in
+`tokens.mine`, and `tokens.revoke` ends one at once. The app says where to sign in: it answers a call without a token with
+401 and `WWW-Authenticate: Bearer resource_metadata="https://app.example.org/.well-known/oauth-protected-resource/mcp"`, and
+serves there `{ "resource": "https://app.example.org/mcp", "authorization_servers": ["https://id.example.org"] }`.
 
 ## Apps at runtime
 

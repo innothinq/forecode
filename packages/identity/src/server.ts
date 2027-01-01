@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { exportJWK, generateKeyPair } from "jose";
-import Provider, { errors, type ClientMetadata, type Configuration } from "oidc-provider";
+import Provider, { errors, type ClientMetadata, type Configuration, type InteractionResults } from "oidc-provider";
 import { RuleError, type Caller, type Ports, languageOf, type Language } from "@forecode/core";
 import { handler, type Api, type ServeOptions } from "@forecode/api";
+import { identityAgents, isAgent } from "./agents.ts";
 import { identityApps, type Apps } from "./apps.ts";
 import { identityApi } from "./api.ts";
 import { storeAdapter } from "./adapter.ts";
@@ -14,7 +15,7 @@ import { identityTokens, type Tokens } from "./tokens.ts";
 /**
  * The identity service: an OIDC issuer (node-oidc-provider, certified) whose only sign-in is a link by
  * mail. The apps are OIDC clients (authorization code + PKCE); all of them are first-party, so consent
- * is granted without asking.
+ * is granted without asking. AI agents register themselves and always ask (agents.ts).
  */
 export interface Identity {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
@@ -39,10 +40,18 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
   const days = config.sessionDays ?? 30;
   const apps = identityApps(ports, config);
   const people = identityPeople(ports, config, apps);
-  const tokens = identityTokens(ports, config, people);
+  const agents = identityAgents(ports, config);
+  const issued = async (value: string) => {
+    const token = await provider.AccessToken.find(value);
+    if (!token || token.isExpired || !isAgent(token.clientId) || !token.grantId || typeof token.aud !== "string") return undefined;
+    return { grantId: token.grantId, audience: token.aud, scopes: [...token.scopes] };
+  };
+  const tokens = identityTokens(ports, config, people, issued);
+
+  const connectable = Object.values(config.apps ?? {}).some((app) => app.mcp);
 
   const provider = new Provider(config.issuer, {
-    adapter: storeAdapter(ports.store, ports.clock, (id) => apps.client(id) as Promise<never>),
+    adapter: storeAdapter(ports.store, ports.clock, (id) => (isAgent(id) ? agents.client(id) : apps.client(id)) as Promise<never>),
     clients: await clients(ports, config),
     findAccount: async (_ctx, id) => {
       const person = await people.byId(id);
@@ -57,7 +66,25 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     interactions: { url: (_ctx, interaction) => `/interaction/${interaction.uid}` },
     cookies: { keys: await cookieKeys(ports, config, production) },
     jwks: { keys: await signingKeys(ports, config, production) },
-    features: { devInteractions: { enabled: false }, revocation: { enabled: true }, rpInitiatedLogout: { enabled: true } },
+    features: {
+      devInteractions: { enabled: false },
+      revocation: { enabled: true },
+      rpInitiatedLogout: { enabled: true },
+      resourceIndicators: {
+        enabled: true,
+        // An agent's token is for one MCP address; an app's is for the identity alone.
+        defaultResource: (_ctx, client, oneOf) => (oneOf ?? (isAgent(client.clientId) ? agents.app()?.url : undefined)) as string,
+        getResourceServerInfo: (_ctx, address, client) => {
+          const app = isAgent(client.clientId) ? agents.app(address) : undefined;
+          if (!app) throw new errors.InvalidTarget();
+          return { scope: app.scopes.join(" "), audience: app.url, accessTokenFormat: "opaque" as const, accessTokenTTL: 3600 };
+        },
+      },
+    },
+    // An agent stays connected when the person signs out of their browser, until the grant ends.
+    expiresWithSession: async (_ctx, code) => !isAgent(code.clientId) && !code.scopes.has("offline_access"),
+    issueRefreshToken: async (_ctx, client, code) => client.grantTypeAllowed("refresh_token") && (isAgent(client.clientId) || code.scopes.has("offline_access")),
+    ...(connectable ? { discovery: { registration_endpoint: `${config.issuer}/register` } } : {}),
     pkce: { required: () => true },
     ttl: {
       Session: days * 86400,
@@ -78,11 +105,17 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
   provider.on("grant.success", (ctx) => {
     const app = ctx.oidc.client?.clientId;
     const id = ctx.oidc.entities.Account?.accountId;
-    if (app && id) people.signedIn(id, app).catch((error: unknown) => console.error(JSON.stringify({ level: "error", event: "identity.signInNotNoted", error: String(error) })));
+    if (app && id && !isAgent(app)) people.signedIn(id, app).catch((error: unknown) => console.error(JSON.stringify({ level: "error", event: "identity.signInNotNoted", error: String(error) })));
+  });
+  // An agent ended its connection itself, or a stolen refresh token was used twice: no longer listed as active.
+  provider.on("grant.revoked", (ctx, grantId) => {
+    const agent = ctx.oidc.client?.clientId;
+    if (!isAgent(agent)) return;
+    tokens.revoke({ id: agent!, origin: "ai" }, grantId, true).catch((error: unknown) => console.error(JSON.stringify({ level: "error", event: "identity.connectionNotEnded", error: String(error) })));
   });
   const callback = provider.callback();
 
-  // The identity's own API takes the access tokens it issued, to any of its apps.
+  // The identity's own API takes the access tokens it issued, to any of its apps, never an agent's.
   const definition = identityApi(config, people, tokens, apps);
   const rt = options.runtime?.(definition);
   const api = handler(definition, {
@@ -90,7 +123,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     actor: async (request): Promise<Caller | undefined> => {
       const bearer = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
       const token = bearer && (await provider.AccessToken.find(bearer));
-      if (!token || token.isExpired || !token.accountId) return undefined;
+      if (!token || token.isExpired || !token.accountId || token.aud !== undefined || isAgent(token.clientId)) return undefined;
       const person = await people.byId(token.accountId);
       return person?.status === "admitted" ? { id: person.id, origin: "person", email: person.email, roles: [], scopes: [] } : undefined;
     },
@@ -98,7 +131,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
 
   const language = (req: IncomingMessage) => languageOf(req.headers["accept-language"], config.language);
   const html = (res: ServerResponse, status: number, body: string) => {
-    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept-language" });
+    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "frame-ancestors 'none'", vary: "accept-language" });
     res.end(page(config.name, body, language(res.req)));
   };
 
@@ -111,6 +144,8 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
       `${title}${message}<form method="post" action="/interaction/${uid}/email">
         <label>${escape(texts.email)}<input type="email" name="email" required autofocus autocomplete="email"></label>
         <button>${escape(texts.sendLink)}</button></form>`;
+
+    if (isAgent(String(details.params.client_id)) && details.prompt.name === "consent") return consent(req, res, details, rest);
 
     if (rest === "" && req.method === "GET") {
       if (details.prompt.name === "login") return html(res, 200, form());
@@ -158,8 +193,86 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     return html(res, 404, "<p>Not found</p>");
   }
 
+  /** What an agent asks for, in words; the person chooses what of it they allow. */
+  async function consent(req: IncomingMessage, res: ServerResponse, details: Awaited<ReturnType<Provider["interactionDetails"]>>, rest: string) {
+    const texts = textsOf(config, language(req));
+    const { params, session } = details;
+    const agent = await agents.get(String(params.client_id));
+    const person = session && (await people.byId(session.accountId));
+    const app = typeof params.resource === "string" ? agents.app(params.resource) : undefined;
+    const end = (result: InteractionResults) => provider.interactionFinished(req, res, result, { mergeWithLastSubmission: true });
+    if (!agent || !person || !app) return end({ error: "invalid_target", error_description: "one MCP address of an app" });
+
+    const { days = 90, scopes: words = {} } = config.apps![app.id]!.mcp!;
+    const wanted = typeof params.scope === "string" ? params.scope.split(" ") : [];
+    const asked = app.scopes.filter((s) => wanted.includes(s));
+    const values = { name: config.name, agent: agent.name, email: person.email, days, host: new URL(String(params.redirect_uri)).host };
+    const form = (message = "") =>
+      `<h1>${escape(fill(texts.agentTitle, values))}</h1><p>${escape(fill(texts.agentText, values))}</p>${message}
+      <form method="post" action="/interaction/${details.uid}/consent">
+        ${asked.map((s) => `<label class="choice"><input type="checkbox" name="scope" value="${escape(s)}" checked> ${escape(words[s] ?? s)}</label>`).join("")}
+        <p>${escape(fill(texts.agentReturn, values))}</p>
+        <button name="answer" value="allow">${escape(texts.agentAllow)}</button>
+        <button name="answer" value="cancel" class="quiet">${escape(texts.agentCancel)}</button></form>`;
+    if (rest === "" && req.method === "GET") return html(res, 200, form());
+    if (rest !== "/consent" || req.method !== "POST") return html(res, 404, "<p>Not found</p>");
+
+    const body = await form_(req);
+    if (body.get("answer") !== "allow") return end({ error: "access_denied", error_description: "the person declined" });
+    const allowed = asked.filter((s) => body.getAll("scope").includes(s));
+    if (allowed.length === 0) return html(res, 400, form(`<p class="error">${escape(texts.agentNone)}</p>`));
+
+    // Asked again: what was agreed before ends, so one agent is one connection.
+    if (details.grantId) await tokens.revoke({ id: person.id, origin: "person" }, details.grantId).catch(() => undefined);
+    const seconds = days * 86_400;
+    const grant = new provider.Grant({ accountId: person.id, clientId: agent.id, expiresIn: seconds } as never);
+    if (wanted.includes("offline_access")) grant.addOIDCScope("offline_access");
+    grant.addResourceScope(app.url, allowed.join(" "));
+    const refused = asked.filter((s) => !allowed.includes(s));
+    if (refused.length) grant.rejectResourceScope(app.url, refused.join(" "));
+    const grantId = await grant.save();
+    await tokens.connected({ id: person.id, origin: "person" }, { grantId, app: app.id, scopes: allowed, name: agent.name, agent: agent.id, expiresAt: new Date(ports.clock.now().getTime() + seconds * 1000) });
+    await agents.used(agent.id);
+    return end({ consent: { grantId } });
+  }
+
+  /** An agent registers itself (RFC 7591). */
+  async function register(req: IncomingMessage, res: ServerResponse) {
+    const answer = (status: number, body: unknown) => {
+      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify(body));
+    };
+    if (req.method !== "POST") return answer(405, { error: "method_not_allowed" });
+    try {
+      const agent = await agents.register(JSON.parse(await text(req)));
+      return answer(201, {
+        client_id: agent.id,
+        client_id_issued_at: Math.floor(Date.parse(agent.createdAt) / 1000),
+        client_name: agent.name,
+        redirect_uris: agent.redirectUris,
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      });
+    } catch (error) {
+      if (error instanceof RuleError) return answer(error.rule === "too_many" ? 429 : 400, { error: error.rule, error_description: error.message });
+      if (error instanceof SyntaxError || error instanceof TooLarge) return answer(400, { error: "invalid_client_metadata", error_description: "a JSON object of at most 10 KB" });
+      throw error;
+    }
+  }
+
+  /** Agents ask for every scope the issuer names, or for none: what they get is the app's. */
+  function agentRequest(url: URL): string {
+    const app = agents.app(url.searchParams.get("resource") ?? undefined);
+    const asked = (url.searchParams.get("scope") ?? "").split(" ");
+    const scopes = app?.scopes.filter((s) => asked.includes(s)) ?? [];
+    url.searchParams.set("scope", [...(scopes.length ? scopes : (app?.scopes ?? [])), ...(asked.includes("offline_access") ? ["offline_access"] : [])].join(" "));
+    return url.pathname + url.search;
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const path = new URL(req.url ?? "/", config.issuer).pathname;
+    const url = new URL(req.url ?? "/", config.issuer);
+    const path = url.pathname;
     if (path === "/api/health") {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("ok");
@@ -167,6 +280,9 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     }
     if (path.startsWith("/api/")) return send(res, await api(await toRequest(req, config.issuer)));
     if (rt && path.startsWith("/_forecode/runtime/")) return send(res, await rt.handle(await toRequest(req, config.issuer)));
+    if (connectable && path === "/register") return register(req, res);
+    if (path === "/.well-known/oauth-authorization-server") req.url = "/.well-known/openid-configuration";
+    if (path === "/auth" && isAgent(url.searchParams.get("client_id") ?? undefined)) req.url = agentRequest(url);
     const match = /^\/interaction\/([A-Za-z0-9_-]+)(\/.*)?$/.exec(path);
     if (!match) return callback(req, res);
     try {
@@ -250,13 +366,17 @@ async function send(res: ServerResponse, response: Response): Promise<void> {
 
 /* ---------- pages ---------- */
 
-async function form_(req: IncomingMessage): Promise<URLSearchParams> {
+class TooLarge extends Error {}
+
+const form_ = async (req: IncomingMessage) => new URLSearchParams(await text(req));
+
+async function text(req: IncomingMessage): Promise<string> {
   let body = "";
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > 10_000) throw new Error("form too large");
+    if (body.length > 10_000) throw new TooLarge("more than 10 KB");
   }
-  return new URLSearchParams(body);
+  return body;
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -267,6 +387,7 @@ function page(name: string, body: string, language: Language): string {
 body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:12vh auto;padding:0 1rem;color:#1d1d1f;background:#fff}
 h1{font-size:1.3rem}label{display:block;margin:1rem 0}input{display:block;width:100%;box-sizing:border-box;padding:.6rem;margin-top:.3rem;font:inherit;border:1px solid #bbb;border-radius:6px}
 button{padding:.6rem 1.2rem;font:inherit;border:0;border-radius:6px;background:#1d1d1f;color:#fff;cursor:pointer}.error{color:#b00020}
-@media (prefers-color-scheme:dark){body{background:#111;color:#eee}input{background:#222;color:#eee;border-color:#444}button{background:#eee;color:#111}}
+.choice{display:flex;gap:.6rem;align-items:center;margin:.6rem 0}.choice input{display:inline;width:auto;margin:0}.quiet{background:none;color:inherit;text-decoration:underline}
+@media (prefers-color-scheme:dark){body{background:#111;color:#eee}input{background:#222;color:#eee;border-color:#444}button{background:#eee;color:#111}.quiet{background:none;color:inherit}}
 </style></head><body>${body}</body></html>`;
 }

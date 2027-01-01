@@ -2,6 +2,14 @@
 
 What changes for someone who uses forecode. [Versions and what they promise](docs/decisions/0008-stability.md).
 
+## 2.0.0-beta.2
+
+### New
+
+- **Identity:** AI agents connect to an app by OAuth, with nothing but its MCP address: `apps.<app>.mcp` (experimental).
+  The person sees what the agent asks for and chooses. [Decision](docs/decisions/0010-agents-by-oauth.md).
+- `identityAuthenticator` also accepts the access tokens of these agents, as the person's AI.
+
 ## 2.0.0-beta.1
 
 ### Breaking
