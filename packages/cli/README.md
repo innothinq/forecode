@@ -209,9 +209,8 @@ You need Docker with buildx, `kubectl`, and a cluster with a Gateway API control
 npx forecode manifests --image ghcr.io/you/notes:1.0.0 --out notes.json
 ```
 
-**You need no `Dockerfile`.** forecode builds a Next.js app with `output: "standalone"`, or a program in `src/main.ts`, into a
-small image that runs without root. If you need something else in the image, put a `Dockerfile` beside
-`forecode.service.ts`, and yours is used.
+How the image is built is forecode's part. It takes a Next.js app with `output: "standalone"`, or a program in `src/main.ts`,
+and makes a small image that runs without root and holds neither your `.env` files nor your Git history.
 
 ## CI
 
@@ -279,7 +278,7 @@ settings in `.forecode/`; `manifests` and `deploy` carry them with `--environmen
 | `forecode.service.ts has no stack` | add `stack: { … }`, or go on without `install`, `audit` and `upgrade` |
 | `Not deployed: see ✗ above` | `npx forecode upgrade <package>`, if the fix is in a new major version |
 | `The check for vulnerabilities did not take place` | the npm registry did not answer: try again |
-| `Nothing to run` | add a Next.js app or `src/main.ts`, or a `Dockerfile` of your own |
+| `Nothing to run` | add a Next.js app, or `src/main.ts` at the root of the repository |
 
 ## More
 

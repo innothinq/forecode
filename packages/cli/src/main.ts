@@ -7,7 +7,7 @@ import { connect, loadSettings, saveSettings, type Cluster, type Environment } f
 import { check, specOf, tellSpec } from "./check.ts";
 import { deploy } from "./deploy.ts";
 import { newService, VERSION } from "./scaffold.ts";
-import { IGNORED, pack, recipe, RECIPE_FILE } from "./pack.ts";
+import { pack, writeRecipe } from "./pack.ts";
 import { blocks, install, pin, raise, readStack, resolveVersions, versionsIn, type Resolved } from "./stack.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
@@ -139,21 +139,23 @@ export async function main(argv: string[]): Promise<number> {
       // For the copy an image is built from (the pipeline of forecode cloud): it writes package.json.
       const stack = await readStack(process.cwd());
       const report = option(args, "--report");
-      if (!stack) throw new Error("forecode.service.ts has no stack");
       const comparedTo = option(args, "--compared-to");
+      await writeRecipe(process.cwd(), `@forecode/cli@${VERSION}`);
+      if (!stack) {
+        console.log("No stack in forecode.service.ts: the versions of its own lockfile hold.");
+        return 0;
+      }
       const resolved = await pin(process.cwd(), stack, undefined, comparedTo ? await readFile(comparedTo, "utf8") : undefined);
       tell(resolved, stack);
-      // Beside them, how to build a service that has no Dockerfile; the ignore file is BuildKit's for that one.
-      await writeFile(RECIPE_FILE, recipe(`@forecode/cli@${VERSION}`));
-      await writeFile(`${RECIPE_FILE}.dockerignore`, IGNORED);
       const { hurried, vulnerabilities, fixes } = resolved;
       if (report) await writeFile(report, `${JSON.stringify({ versions: versionsIn(resolved.lockfile, stack), hurried, fixes, vulnerabilities: vulnerabilities.map((v) => ({ ...v, blocks: blocks(v) })) }, null, 2)}\n`);
       return 0;
     }
     case "pack": {
-      // Inside the image build of a service without a Dockerfile (pack.ts).
-      if (!args[0]) throw new Error("forecode pack <folder>: where to put what the service runs with");
-      await pack(process.cwd(), resolve(args[0]));
+      // Inside the image build (pack.ts).
+      const folder = option(args, "--folder");
+      if (!args[0]) throw new Error("forecode pack <out> [--folder <service>]: where to put what the service runs with");
+      await pack(process.cwd(), resolve(args[0]), folder);
       return 0;
     }
     case "audit": {

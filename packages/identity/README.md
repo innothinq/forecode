@@ -66,10 +66,10 @@ forecode.dev decides there who may: the leads of an app manage its people.
 
 ## As an image, without code
 
-Configuration only: the image of [`Dockerfile`](Dockerfile) (built at the root of the repository)
-runs `src/main.ts`, which reads the configuration as JSON from `FORECODE_IDENTITY`, in the shape
-`defineIdentity` takes (a CLI identity's configuration, `JSON.stringify`ed, is one), and serves the
-runtime API. Its fixed apps may be none; the platform registers those it connects.
+Configuration only: forecode.dev builds an image of this package, which runs `src/main.ts`. It reads the
+configuration as JSON from `FORECODE_IDENTITY`, in the shape `defineIdentity` takes (a CLI identity's
+configuration, `JSON.stringify`ed, is one), and serves the runtime API. Its fixed apps may be none; the
+platform registers those it connects.
 
 ## About forecode
 

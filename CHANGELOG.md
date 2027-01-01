@@ -4,10 +4,11 @@ What changes for someone who uses forecode. [Versions and what they promise](doc
 
 ## 2.0.0-beta.3
 
-### New
+### Changed
 
-- A service with a `stack` needs no `Dockerfile`: `forecode deploy` builds a Next.js app or a program in `src/main.ts` into
-  an image that runs without root. Your own `Dockerfile` is used if there is one.
+- No service has a Dockerfile any more. `forecode deploy` builds a Next.js app or a program in `src/main.ts` into an image
+  that runs without root; a `Dockerfile` in the repository is not read. To run an image you build yourself, use `--no-build`.
+- `@forecode/identity` has no Dockerfile either: forecode.dev builds it the same way.
 
 ## 2.0.0-beta.2
 
