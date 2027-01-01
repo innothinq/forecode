@@ -136,7 +136,9 @@ npx forecode deploy --image ghcr.io/you/notes:1.0.0           # a dry run agains
 npx forecode deploy --image ghcr.io/you/notes:1.0.0 --apply   # deploy
 ```
 
-You build the image yourself. The cluster needs a Gateway API controller, cert-manager and a PostgreSQL to connect to; see
+With a `stack` in `forecode.service.ts` (`{ next: 16, react: 19 }`), `deploy` takes the newest minor versions, refuses known
+critical or high vulnerabilities, checks the service and builds its `Dockerfile`; see [`@forecode/cli`](packages/cli#versions).
+Without one, or with `--no-build`, it rolls out an image you built. The cluster needs a Gateway API controller, cert-manager and a PostgreSQL to connect to; see
 [`@forecode/kubernetes`](packages/kubernetes).
 
 A larger example, with read models and callers, is in [`examples/readings`](examples/readings).
@@ -164,7 +166,8 @@ into the path; `http: { method, path }` overrides the route.
 | `forecode check` | types (with a `tsconfig.json`), tests and spec, before a commit or in CI |
 | `forecode spec` | lists criteria without a test and tests of criteria that are gone |
 | `forecode dev [--persist]` | runs a Next.js service in memory, or keeps its data in `.forecode/` |
-| `forecode manifests`, `forecode deploy` | renders or applies the Kubernetes manifests |
+| `forecode install`, `forecode audit`, `forecode upgrade` | newest versions, known vulnerabilities, next major versions |
+| `forecode manifests`, `forecode deploy` | renders the Kubernetes manifests; checks, builds and deploys |
 | `forecode connect` | registers the service with [forecode.dev](https://forecode.dev), which is optional |
 
 ## Packages
