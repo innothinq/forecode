@@ -6,7 +6,8 @@ import { pathToFileURL } from "node:url";
 import { connect, loadSettings, saveSettings, type Cluster, type Environment } from "./connect.ts";
 import { check, specOf, tellSpec } from "./check.ts";
 import { deploy } from "./deploy.ts";
-import { newService } from "./scaffold.ts";
+import { newService, VERSION } from "./scaffold.ts";
+import { IGNORED, pack, recipe, RECIPE_FILE } from "./pack.ts";
 import { blocks, install, pin, raise, readStack, resolveVersions, versionsIn, type Resolved } from "./stack.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
@@ -142,8 +143,17 @@ export async function main(argv: string[]): Promise<number> {
       const comparedTo = option(args, "--compared-to");
       const resolved = await pin(process.cwd(), stack, undefined, comparedTo ? await readFile(comparedTo, "utf8") : undefined);
       tell(resolved, stack);
+      // Beside them, how to build a service that has no Dockerfile; the ignore file is BuildKit's for that one.
+      await writeFile(RECIPE_FILE, recipe(`@forecode/cli@${VERSION}`));
+      await writeFile(`${RECIPE_FILE}.dockerignore`, IGNORED);
       const { hurried, vulnerabilities, fixes } = resolved;
       if (report) await writeFile(report, `${JSON.stringify({ versions: versionsIn(resolved.lockfile, stack), hurried, fixes, vulnerabilities: vulnerabilities.map((v) => ({ ...v, blocks: blocks(v) })) }, null, 2)}\n`);
+      return 0;
+    }
+    case "pack": {
+      // Inside the image build of a service without a Dockerfile (pack.ts).
+      if (!args[0]) throw new Error("forecode pack <folder>: where to put what the service runs with");
+      await pack(process.cwd(), resolve(args[0]));
       return 0;
     }
     case "audit": {

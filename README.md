@@ -158,7 +158,7 @@ npx forecode deploy --image ghcr.io/you/notes:1.0.0 --apply   # deploy
 ```
 
 With a `stack` in `forecode.service.ts` (`{ next: 16, react: 19 }`), `deploy` takes the newest minor versions, refuses known
-critical or high vulnerabilities, checks the service and builds its `Dockerfile`; see [`@forecode/cli`](packages/cli#versions).
+critical or high vulnerabilities, checks the service and builds its image, without a `Dockerfile`; see [`@forecode/cli`](packages/cli#versions).
 Without one, or with `--no-build`, it rolls out an image you built. The cluster needs a Gateway API controller, cert-manager and a PostgreSQL to connect to; see
 [`@forecode/kubernetes`](packages/kubernetes).
 

@@ -2,6 +2,13 @@
 
 What changes for someone who uses forecode. [Versions and what they promise](docs/decisions/0008-stability.md).
 
+## 2.0.0-beta.3
+
+### New
+
+- A service with a `stack` needs no `Dockerfile`: `forecode deploy` builds a Next.js app or a program in `src/main.ts` into
+  an image that runs without root. Your own `Dockerfile` is used if there is one.
+
 ## 2.0.0-beta.2
 
 ### New

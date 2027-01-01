@@ -1,6 +1,6 @@
 {
   "name": "@forecode/cli",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "description": "Write only the code that matters: the rules of your service. Its API, AI tools, history and deployment follow from them.",
   "keywords": [
     "forecode",
