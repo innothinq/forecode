@@ -1,6 +1,6 @@
 {
   "name": "@forecode/runtime",
-  "version": "2.0.0-alpha.10",
+  "version": "2.0.0-alpha.11",
   "description": "Gives a forecode service its database, mail and storage for where it runs: memory, laptop or Kubernetes",
   "keywords": [
     "forecode",
@@ -31,7 +31,7 @@
     "@forecode/local": "workspace:*",
     "@forecode/kubernetes": "workspace:*",
     "@forecode/api": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public",

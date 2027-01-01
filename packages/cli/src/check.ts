@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { checkSpec, isSpecFile, isTestFile, type SpecCheck } from "@forecode/core";
+import { readStack, strayed } from "./stack.ts";
 
 /** The spec and tests of a folder: what Git knows of it, so nothing ignored is read. */
 export async function specOf(dir: string): Promise<SpecCheck> {
@@ -53,7 +54,9 @@ function step(name: string, command: string, args: string[], env: Record<string,
 
 /** Everything that has to hold before a service is delivered, side by side; only what fails is shown. */
 export async function check(dir: string): Promise<number> {
+  const stack = await readStack(dir);
   const steps = [
+    ...(stack ? [strayed(dir, stack).then((wrong) => ({ name: "stack", ok: wrong.length === 0, output: [...wrong, "forecode install brings the right ones"].join("\n") }))] : []),
     ...(existsSync(join(dir, "tsconfig.json")) ? [step("types", "npx", ["tsc", "--noEmit", "-p", dir])] : []),
     step("tests", "npx", ["vitest", "run", "--root", dir], { FORECODE_ADAPTER: "memory" }),
     specOf(dir).then((c) => {

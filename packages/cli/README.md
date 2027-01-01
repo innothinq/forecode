@@ -5,7 +5,7 @@ The `forecode` command: create a service, test it, run it and deploy it.
 ```sh
 npx @forecode/cli@next new notes
 cd notes
-npm install
+npx @forecode/cli@next install
 npx forecode test
 ```
 
@@ -20,8 +20,25 @@ In a project that exists: `npm install -D @forecode/cli@next vitest`. Node 22.18
 | `forecode spec` | lists criteria without a test and tests of criteria that are gone |
 | `forecode dev [--persist]` | runs `next dev` in memory; `--persist` keeps the data in `.forecode/`. For services with Next.js |
 | `forecode manifests --image <ref>` | prints the Kubernetes manifests of `forecode.service.ts`; `--out <file>` writes them |
-| `forecode deploy --image <ref>` | a dry run with `kubectl` against your cluster; `--apply` deploys |
+| `forecode install` | installs the newest versions within the `stack` of `forecode.service.ts` |
+| `forecode audit` | lists known vulnerabilities of these versions; fails on a critical or high one in what runs |
+| `forecode upgrade [package …]` | raises the stack to the next major versions, installs and checks |
+| `forecode deploy --image <ref>` | checks and builds the image with the newest versions, then a dry run with `kubectl`; `--apply` pushes and deploys |
 | `forecode connect --product <id>` | registers the service with [forecode.dev](https://forecode.dev) (optional; needs `FORECODE_TOKEN`) |
+
+## Versions
+
+`forecode.service.ts` names major versions only:
+
+```ts
+stack: { next: 16, react: 19, zod: 4 },
+```
+
+`package.json` says `*` for these packages, and there is no lockfile to commit. `forecode install` and `forecode deploy`
+take the newest minor versions. A release waits 24 hours before it is used; one that fixes a known vulnerability does
+not. `forecode deploy` stops before it builds if a critical or high vulnerability is left in what runs
+(`--allow-vulnerable` deploys anyway), or if `forecode check` fails with the new versions. `--no-build` rolls out an
+image you built yourself. An app without a `stack` keeps its own lockfile.
 
 ## Specs and tests
 

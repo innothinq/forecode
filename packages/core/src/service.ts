@@ -28,6 +28,12 @@ export interface ServiceDescriptor {
   env?: Record<string, string>;
   secrets?: string[];
   resources?: { cpu?: string; memory?: string };
+  /**
+   * The major version of each package the app is written for: `{ next: 16, react: 19 }`. Written as a plain object:
+   * it is read before anything is installed. Minor and patch versions are the newest whenever the app is built;
+   * `package.json` says `*`. `forecode upgrade` raises a major version.
+   */
+  stack?: Record<string, number>;
   /** The path the platform probes; it must answer 200 once the service can serve. */
   health?: string;
 }
@@ -41,6 +47,9 @@ export function defineService(service: ServiceDescriptor): ServiceDescriptor {
   for (const [from, to] of Object.entries(service.redirects ?? {})) {
     checkHost(from);
     checkHost(to);
+  }
+  for (const [name, major] of Object.entries(service.stack ?? {})) {
+    if (!Number.isInteger(major) || major < 0) throw new Error(`stack "${name}": a major version, e.g. 16`);
   }
   return service;
 }

@@ -1,6 +1,6 @@
 {
   "name": "@forecode/kubernetes",
-  "version": "2.0.0-alpha.10",
+  "version": "2.0.0-alpha.11",
   "description": "Runs a forecode service on Kubernetes: PostgreSQL, NATS, SMTP and the manifests from one small file",
   "keywords": [
     "forecode",
@@ -30,10 +30,10 @@
   "dependencies": {
     "@forecode/core": "workspace:*",
     "@forecode/memory": "workspace:*",
-    "@nats-io/jetstream": "3.5.0",
-    "@nats-io/nats-core": "3.5.0",
-    "postgres": "3.4.5",
-    "nodemailer": "10.6.1"
+    "@nats-io/jetstream": "^3.5.0",
+    "@nats-io/nats-core": "^3.5.0",
+    "postgres": "^3.4.5",
+    "nodemailer": "^10.6.1"
   },
   "publishConfig": {
     "access": "public",

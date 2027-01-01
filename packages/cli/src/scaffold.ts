@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** The version of forecode a new service starts with. */
-const VERSION = "2.0.0-alpha.10";
+const VERSION = "2.0.0-alpha.11";
 
 /** `ACC` for `accounts`: the letters its requirements start with. */
 const prefix = (name: string) => name.replace(/[^a-z]/g, "").slice(0, 3).toUpperCase().padEnd(2, "X");
@@ -21,18 +21,20 @@ export function serviceFiles(name: string): Record<string, string> {
         type: "module",
         scripts: { check: "forecode check", test: "forecode test", "test:local": "forecode test --local", dev: "forecode dev" },
         dependencies: { "@forecode/core": VERSION, "@forecode/runtime": VERSION, "@forecode/api": VERSION, "@forecode/kubernetes": VERSION },
-        devDependencies: { "@forecode/cli": VERSION, "@forecode/local": VERSION, vitest: "3.0.5", typescript: "5.7.3" },
+        devDependencies: { "@forecode/cli": VERSION, "@forecode/local": VERSION, vitest: "*", typescript: "*" },
       },
       null,
       2,
     ) + "\n",
-    ".gitignore": "node_modules\n.next\n.forecode\n",
+    ".gitignore": "node_modules\npnpm-lock.yaml\n.next\n.forecode\n",
     "forecode.service.ts": `import { defineService } from "@forecode/core";
 
 export default defineService({
   name: "${name}",
   routes: ["${name}.example.com"],
   uses: { database: true },
+  // Major versions only: the newest minor versions are taken when the app is built.
+  stack: { typescript: 7, vitest: 5 },
 });
 `,
     "specs/README.md": `# ${Type}

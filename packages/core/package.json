@@ -1,6 +1,6 @@
 {
   "name": "@forecode/core",
-  "version": "2.0.0-alpha.10",
+  "version": "2.0.0-alpha.11",
   "description": "Write a service's rules and use cases without naming a database or cloud: ports, event log, collections and projections",
   "keywords": [
     "forecode",

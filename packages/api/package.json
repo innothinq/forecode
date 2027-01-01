@@ -1,6 +1,6 @@
 {
   "name": "@forecode/api",
-  "version": "2.0.0-alpha.10",
+  "version": "2.0.0-alpha.11",
   "description": "Describe a function once, get an HTTP route, an MCP tool for AI assistants and a typed client",
   "keywords": [
     "forecode",
@@ -31,7 +31,7 @@
   "dependencies": {
     "@forecode/core": "workspace:*",
     "@forecode/next": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public",

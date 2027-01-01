@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connect, loadSettings, saveSettings, type Cluster, type Environment } from "./connect.ts";
 import { check, specOf, tellSpec } from "./check.ts";
+import { deploy } from "./deploy.ts";
 import { newService } from "./scaffold.ts";
+import { blocks, install, pin, raise, readStack, resolveVersions, versionsIn, type Resolved } from "./stack.ts";
 
 const HELP = `forecode: write the domain, forecode does the rest
 
@@ -16,7 +18,14 @@ const HELP = `forecode: write the domain, forecode does the rest
   forecode dev [--persist]                    next dev in memory, or kept in .forecode/{db,data,mail,secrets}
   forecode new <name>                         a new service: domain, application, tests, forecode.service.ts
   forecode manifests --image <ref> [--out f]  what the target needs, from forecode.service.ts
-  forecode deploy --image <ref> [--apply]     to the target (kubernetes: kubectl; a dry run without --apply)
+  forecode install                            the newest versions within the stack of forecode.service.ts
+  forecode audit                              known vulnerabilities of these versions; fails on a critical or
+                                              high one in what runs (forecode deploy does this before it builds)
+  forecode upgrade [package ...]              the next major versions: raises the stack, installs, checks
+  forecode deploy --image <ref> [--apply]     builds the image with the newest versions, then to the target
+                                              (kubernetes: kubectl; a dry run without --apply); an app
+                                              without a stack, or --no-build: rolls out the image as it is;
+                                              --allow-vulnerable: in spite of what forecode audit finds
   forecode connect --product <id> [--environment staging] [--cluster kubernetes] [--platform https://forecode.dev]
                                               registers this service with the platform (token: FORECODE_TOKEN);
                                               manifests --environment <env> then carry its settings
@@ -61,6 +70,25 @@ async function manifests(args: string[]): Promise<string> {
   return asList(kubernetesManifests({ ...service, env: { ...service.env, ...settings } }, { image, imagePullSecret: option(args, "--pull-secret") }));
 }
 
+/** Where a new major version says what code has to change. */
+const GUIDES: Record<string, string> = {
+  next: "https://nextjs.org/docs/app/guides/upgrading",
+  react: "https://react.dev/blog",
+  storybook: "https://storybook.js.org/docs/releases/migration-guide",
+  vite: "https://vite.dev/guide/migration",
+  vitest: "https://vitest.dev/guide/migration",
+  zod: "https://zod.dev/v4/changelog",
+};
+
+function tell(resolved: Resolved, stack: Record<string, number> | undefined): void {
+  console.log(versionsIn(resolved.lockfile, stack ?? {}).join(" "));
+  if (resolved.hurried.length) console.log(`Taken at once, as they fix a vulnerability: ${resolved.hurried.join(", ")}`);
+  for (const v of resolved.vulnerabilities) {
+    console.log(`${blocks(v) ? "✗" : "!"} ${v.severity} ${v.name}: ${v.title} (${v.fixed ? `fixed in ${v.fixed}, not within the stack` : "no fix yet"}${v.runs ? "" : "; build and tests only"})`);
+  }
+  if (!resolved.vulnerabilities.length) console.log("No known vulnerabilities");
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...args] = argv;
   switch (command) {
@@ -92,7 +120,7 @@ export async function main(argv: string[]): Promise<number> {
       const name = args[0];
       if (!name) throw new Error("forecode new <name>");
       const dir = await newService(resolve(name), name);
-      console.log(`Created ${dir}. Next: cd ${name} && pnpm install && forecode test`);
+      console.log(`Created ${dir}. Next: cd ${name} && npx @forecode/cli@next install && npx forecode test`);
       return 0;
     }
     case "manifests": {
@@ -102,8 +130,53 @@ export async function main(argv: string[]): Promise<number> {
       else process.stdout.write(text);
       return 0;
     }
+    case "install": {
+      tell(await install(process.cwd()), await readStack(process.cwd()));
+      return 0;
+    }
+    case "resolve": {
+      // For the copy an image is built from (the pipeline of forecode cloud): it writes package.json.
+      const stack = await readStack(process.cwd());
+      const report = option(args, "--report");
+      if (!stack) throw new Error("forecode.service.ts has no stack");
+      const comparedTo = option(args, "--compared-to");
+      const resolved = await pin(process.cwd(), stack, undefined, comparedTo ? await readFile(comparedTo, "utf8") : undefined);
+      tell(resolved, stack);
+      const { hurried, vulnerabilities, fixes } = resolved;
+      if (report) await writeFile(report, `${JSON.stringify({ versions: versionsIn(resolved.lockfile, stack), hurried, fixes, vulnerabilities: vulnerabilities.map((v) => ({ ...v, blocks: blocks(v) })) }, null, 2)}\n`);
+      return 0;
+    }
+    case "audit": {
+      const stack = await readStack(process.cwd());
+      if (!stack) throw new Error("forecode.service.ts has no stack, e.g. stack: { next: 16, react: 19 }");
+      const resolved = await resolveVersions(process.cwd(), stack);
+      tell(resolved, stack);
+      return resolved.vulnerabilities.some(blocks) ? 1 : 0;
+    }
+    case "upgrade": {
+      const raised = await raise(process.cwd(), args);
+      if (!raised.length) {
+        console.log("Every package of the stack is at its newest major version.");
+        return 0;
+      }
+      for (const { name, from, to } of raised) console.log(`${name} ${from} → ${to}${GUIDES[name] ? `: ${GUIDES[name]}` : ""}`);
+      tell(await install(process.cwd()), await readStack(process.cwd()));
+      const code = await check(process.cwd());
+      console.log(code === 0 ? "Everything holds. Commit forecode.service.ts." : "The code needs a change first; forecode.service.ts has the new major versions.");
+      return code;
+    }
     case "deploy": {
       const apply = flag(args, "--apply");
+      const asItIs = flag(args, "--no-build");
+      const allowVulnerable = flag(args, "--allow-vulnerable");
+      const image = args[args.indexOf("--image") + 1];
+      const dir = dirname(resolve(args.includes("--service") ? args[args.indexOf("--service") + 1]! : "forecode.service.ts"));
+      const stack = await readStack(dir);
+      if (stack && !asItIs) {
+        if (!args.includes("--image") || !image) throw new Error("--image <ref> is required, e.g. ghcr.io/example/readings:1.0.0");
+        const code = await deploy({ dir, stack, image, push: apply, allowVulnerable, run, tell: (r) => tell(r, stack) });
+        if (code !== 0) return code;
+      }
       const text = await manifests(args);
       return run("kubectl", ["apply", ...(apply ? [] : ["--dry-run=server"]), "-f", "-"], {}, text);
     }

@@ -1,6 +1,6 @@
 {
   "name": "@forecode/identity",
-  "version": "2.0.0-alpha.10",
+  "version": "2.0.0-alpha.11",
   "description": "A sign-in service of your own: links by mail instead of passwords, OIDC, roles and personal tokens",
   "keywords": [
     "forecode",
@@ -31,10 +31,10 @@
     "@forecode/core": "workspace:*",
     "@forecode/api": "workspace:*",
     "@forecode/runtime": "workspace:*",
-    "oidc-provider": "9.15.1",
-    "@types/oidc-provider": "9.15.0",
-    "jose": "6.2.19",
-    "zod": "4.6.7"
+    "oidc-provider": "^9.15.1",
+    "@types/oidc-provider": "^9.15.0",
+    "jose": "^6.2.19",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public",

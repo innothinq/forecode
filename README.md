@@ -25,7 +25,7 @@ You need Node 22.18 or later.
 ```sh
 npx @forecode/cli@next new notes
 cd notes
-npm install
+npx @forecode/cli@next install
 npx forecode test          # in memory, in milliseconds
 npx forecode test --local  # the same tests on PostgreSQL, in-process
 ```

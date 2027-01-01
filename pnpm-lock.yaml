@@ -62,7 +62,7 @@ importers:
         specifier: workspace:*
         version: link:../next
       zod:
-        specifier: 4.6.7
+        specifier: ^4.6.7
         version: 4.6.7
 
   packages/auth:
@@ -103,16 +103,16 @@ importers:
         specifier: workspace:*
         version: link:../runtime
       '@types/oidc-provider':
-        specifier: 9.15.0
+        specifier: ^9.15.0
         version: 9.15.0
       jose:
-        specifier: 6.2.19
+        specifier: ^6.2.19
         version: 6.2.19
       oidc-provider:
-        specifier: 9.15.1
+        specifier: ^9.15.1
         version: 9.15.1
       zod:
-        specifier: 4.6.7
+        specifier: ^4.6.7
         version: 4.6.7
 
   packages/kubernetes:
@@ -124,22 +124,22 @@ importers:
         specifier: workspace:*
         version: link:../memory
       '@nats-io/jetstream':
-        specifier: 3.5.0
+        specifier: ^3.5.0
         version: 3.5.0
       '@nats-io/nats-core':
-        specifier: 3.5.0
+        specifier: ^3.5.0
         version: 3.5.0
       nodemailer:
-        specifier: 10.6.1
+        specifier: ^10.6.1
         version: 10.6.1
       postgres:
-        specifier: 3.4.5
+        specifier: ^3.4.5
         version: 3.4.5
 
   packages/local:
     dependencies:
       '@electric-sql/pglite':
-        specifier: 0.2.17
+        specifier: '>=0.2.17 <1'
         version: 0.2.17
       '@forecode/core':
         specifier: workspace:*
@@ -181,7 +181,7 @@ importers:
         specifier: workspace:*
         version: link:../memory
       zod:
-        specifier: 4.6.7
+        specifier: ^4.6.7
         version: 4.6.7
 
 packages:
