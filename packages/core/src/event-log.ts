@@ -27,7 +27,7 @@ export interface NewEvent<P = unknown> {
 }
 
 export interface StoredEvent<P = unknown> {
-  /** Global order over all streams, gapless and increasing. */
+  /** Global order over all streams, increasing. A reader that has seen a position has seen every one before it. */
   position: number;
   stream: StreamRef;
   /** 1, 2, 3 … within the stream. */

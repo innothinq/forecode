@@ -3,6 +3,7 @@ import {
   actorOf,
   checkItem,
   checkSecretName,
+  checkStorageKey,
   compareRows,
   decodeCursor,
   encodeCursor,
@@ -230,13 +231,13 @@ export function matchSubject(pattern: string, subject: string): boolean {
 export class MemoryStorage implements ObjectStorage {
   private readonly objects = new Map<string, Uint8Array>();
   async put(key: string, body: Uint8Array) {
-    this.objects.set(key, body.slice());
+    this.objects.set(checkStorageKey(key), body.slice());
   }
   async get(key: string) {
-    return this.objects.get(key)?.slice();
+    return this.objects.get(checkStorageKey(key))?.slice();
   }
   async delete(key: string) {
-    this.objects.delete(key);
+    this.objects.delete(checkStorageKey(key));
   }
   async list(prefix: string) {
     return [...this.objects.keys()].filter((k) => k.startsWith(prefix)).sort();

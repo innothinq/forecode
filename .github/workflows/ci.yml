@@ -17,6 +17,8 @@ jobs:
     env:
       FORECODE_TEST_DATABASE_URL: postgres://postgres:pw@localhost:5432/postgres
       FORECODE_TEST_NATS_URL: ws://localhost:4334
+      FORECODE_TEST_S3_URL: http://localhost:8333
+      FORECODE_TEST_DYNAMODB_URL: http://localhost:8000
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +34,12 @@ jobs:
       - run: |
           printf 'jetstream {}\nwebsocket { port: 4334, no_tls: true }\n' > "$RUNNER_TEMP/nats.conf"
           docker run -d --network host -v "$RUNNER_TEMP/nats.conf:/nats.conf:ro" nats:2.15.4-alpine -c /nats.conf
+      # So do the object storage (SeaweedFS) and the DynamoDB prototype.
+      - run: |
+          echo '{"identities":[{"name":"test","credentials":[{"accessKey":"test","secretKey":"test-secret"}],"actions":["Admin","Read","Write","List"]}]}' > "$RUNNER_TEMP/s3.json"
+          docker run -d --network host -v "$RUNNER_TEMP/s3.json:/s3.json:ro" chrislusf/seaweedfs:4.60 server -s3 -s3.config=/s3.json -dir=/tmp -master.volumeSizeLimitMB=64
+          docker run -d -p 8000:8000 amazon/dynamodb-local:latest
+          for port in 8333 8000; do timeout 60 sh -c "until curl -s -o /dev/null localhost:$port; do sleep 1; done"; done
       - run: pnpm lint
       - run: pnpm typecheck
       - if: github.event_name == 'pull_request'

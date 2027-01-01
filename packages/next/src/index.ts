@@ -1,4 +1,4 @@
-import { ConcurrencyError, ForbiddenError, NotFoundError, RuleError, type Actor } from "@forecode/core";
+import { ConcurrencyError, ForbiddenError, NotFoundError, RuleError, messageFor, type Actor } from "@forecode/core";
 
 /**
  * Turns a use case into a Next.js route handler (App Router: `export const POST = route(…)`).
@@ -24,7 +24,7 @@ export function route<I = undefined, O = unknown>(options: RouteOptions<I, O>): 
   return async (request, context) => {
     try {
       const actor = await options.actor?.(request);
-      if (!actor && options.requireActor !== false) return json(401, { error: "unauthenticated", message: "Bitte anmelden." });
+      if (!actor && options.requireActor !== false) return json(401, { error: "unauthenticated", message: messageFor("unauthenticated", request) });
       const params = (await context?.params) ?? {};
       let raw: unknown = undefined;
       if (request.method === "GET" || request.method === "HEAD") {
@@ -37,18 +37,19 @@ export function route<I = undefined, O = unknown>(options: RouteOptions<I, O>): 
       const output = await options.handle(input, { actor, request, params });
       return output === undefined ? new Response(null, { status: 204 }) : json(options.status ?? 200, output);
     } catch (error) {
-      return toResponse(error);
+      return toResponse(error, request);
     }
   };
 }
 
-export function toResponse(error: unknown): Response {
-  if (error instanceof SyntaxError) return json(400, { error: "invalid_json", message: "Die Anfrage ist kein gültiges JSON." });
+/** An error as its HTTP status. forecode's own messages are in the language of the request, else in English. */
+export function toResponse(error: unknown, request?: Request): Response {
+  if (error instanceof SyntaxError) return json(400, { error: "invalid_json", message: messageFor("invalidJson", request) });
   if (error && typeof error === "object" && "issues" in error) return json(400, { error: "invalid_input", issues: (error as { issues: unknown }).issues });
   if (error instanceof NotFoundError) return json(404, { error: "not_found", message: error.message });
   if (error instanceof ForbiddenError) return json(403, { error: "forbidden", message: error.message });
-  if (error instanceof ConcurrencyError) return json(409, { error: "conflict", message: "Inzwischen hat jemand anderes geändert. Bitte neu laden." });
+  if (error instanceof ConcurrencyError) return json(409, { error: "conflict", message: messageFor("conflict", request) });
   if (error instanceof RuleError) return json(422, { error: error.rule, message: error.message });
   console.error(error);
-  return json(500, { error: "internal", message: "Ein unerwarteter Fehler ist aufgetreten." });
+  return json(500, { error: "internal", message: messageFor("internal", request) });
 }

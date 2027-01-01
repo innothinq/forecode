@@ -31,10 +31,10 @@ function address(uri: string): string {
   try {
     url = new URL(uri);
   } catch {
-    throw new RuleError("invalid_redirect", `Keine gültige Adresse: ${uri}`);
+    throw new RuleError("invalid_redirect", `Not a valid address: ${uri}`);
   }
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  if (!(url.protocol === "https:" || (local && url.protocol === "http:")) || url.hash) throw new RuleError("invalid_redirect", `Keine gültige Adresse: ${uri}`);
+  if (!(url.protocol === "https:" || (local && url.protocol === "http:")) || url.hash) throw new RuleError("invalid_redirect", `Not a valid address: ${uri}`);
   return url.href;
 }
 
@@ -85,12 +85,12 @@ export function identityApps(ports: Ports, config: IdentityConfig) {
 
     /** Registers an app, or changes a registered one; its people keep their roles that it still has. */
     async register(input: { id: string; redirectUris: string[]; postLogoutRedirectUris?: string[]; roles: string[]; scopes?: string[] }, actor?: Actor): Promise<AppView> {
-      if (!ID.test(input.id)) throw new RuleError("invalid_app", `Kein gültiger Name für eine App: ${input.id}`);
-      if (isConfigured(input.id)) throw new RuleError("app_configured", `Die App „${input.id}“ ist konfiguriert und wird mit der Konfiguration geändert.`);
-      if (input.redirectUris.length === 0) throw new RuleError("invalid_redirect", "Mindestens eine Adresse für die Rückkehr nach der Anmeldung.");
+      if (!ID.test(input.id)) throw new RuleError("invalid_app", `Not a valid name for an app: ${input.id}`);
+      if (isConfigured(input.id)) throw new RuleError("app_configured", `The app "${input.id}" is configured and changes with the configuration.`);
+      if (input.redirectUris.length === 0) throw new RuleError("invalid_redirect", "At least one address to return to after signing in.");
       const names = [...input.roles, ...(input.scopes ?? [])];
       const bad = names.find((n) => !NAME.test(n));
-      if (bad !== undefined) throw new RuleError("invalid_role", `Kein gültiger Name für eine Rolle oder einen Scope: ${bad}`);
+      if (bad !== undefined) throw new RuleError("invalid_role", `Not a valid name for a role or a scope: ${bad}`);
       const app: App = {
         id: input.id,
         redirectUris: [...new Set(input.redirectUris.map(address))],
@@ -106,7 +106,7 @@ export function identityApps(ports: Ports, config: IdentityConfig) {
 
     /** Removes a registered app: it can no longer sign in; its people keep their roles until changed. */
     async remove(id: string, actor?: Actor): Promise<void> {
-      if (isConfigured(id)) throw new RuleError("app_configured", `Die App „${id}“ ist konfiguriert und wird mit der Konfiguration geändert.`);
+      if (isConfigured(id)) throw new RuleError("app_configured", `The app "${id}" is configured and changes with the configuration.`);
       if (!(await stored.get({ id }))) throw new NotFoundError(`app ${id} is not registered`);
       await stored.delete({ id });
       await record(id, "app.removed", {}, actor);

@@ -280,6 +280,15 @@ export function storageSuite(name: string, factory: Factory<ObjectStorage>) {
         expect(await storage.list("none/")).toEqual([]);
       }));
 
+    it("takes keys with any letters, and refuses ones that are no path", () =>
+      using(factory, async (storage) => {
+        const key = "Üç Aylar/a b+c&d='(1)!*.txt";
+        await storage.put(key, bytes("x"));
+        expect(text(await storage.get(key))).toBe("x");
+        expect(await storage.list("Üç")).toEqual([key]);
+        for (const bad of ["", "/a", "a/", "a//b", "../a", "a/./b"]) await expect(storage.put(bad, bytes("x"))).rejects.toThrow(/invalid storage key/);
+      }));
+
     it("keeps bytes exactly, and a returned buffer is a copy", () =>
       using(factory, async (storage) => {
         const body = new Uint8Array([0, 255, 10, 13, 128]);

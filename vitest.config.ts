@@ -19,5 +19,5 @@ export default defineConfig({
     },
   },
   // PGlite starts slowly on CI runners: a restart of the local run takes more than the default 5 s there.
-  test: { testTimeout: 20_000, include: ["packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts"] },
+  test: { testTimeout: 20_000, include: ["scripts/*.test.ts", "packages/*/src/**/*.test.ts", "examples/*/test/**/*.test.ts", "prototypes/*/test/**/*.test.ts"] },
 });

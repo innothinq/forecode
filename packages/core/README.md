@@ -70,10 +70,11 @@ On PostgreSQL this is a table with real columns and an index on `(owner, created
 | Ports | `Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Secrets`, `Authenticator`, `Clock`, `Ids` |
 | `Projector`, `defineProjection` | read models built from the event log, and rebuilt when needed |
 | `relay` | sends events of the log to other services; a message can arrive more than once |
+| `versionedLog` | reads events of an earlier form in the newest one: `versionedLog(ports.log, { "note.created": { 2: (p) => ({ title: p.name }) } })` (experimental) |
 | `defineService` | says what a service needs (`uses: { database, bus, storage, mail }`), for every target |
 | `RuleError`, `NotFoundError`, `ForbiddenError`, `ConcurrencyError` | refusals, which `@forecode/api` answers as 422, 404, 403 and 409 |
 
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in beta. Apache-2.0.

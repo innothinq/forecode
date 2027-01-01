@@ -1,6 +1,6 @@
 {
   "name": "@forecode/identity",
-  "version": "2.0.0-alpha.14",
+  "version": "2.0.0-beta.1",
   "description": "A sign-in service of your own: links by mail instead of passwords, OIDC, roles and personal tokens",
   "keywords": [
     "forecode",

@@ -1,6 +1,6 @@
 {
   "name": "@forecode/auth",
-  "version": "2.0.0-alpha.14",
+  "version": "2.0.0-beta.1",
   "description": "Tells a forecode service who is calling: a person, an AI with a token or another service",
   "keywords": [
     "forecode",

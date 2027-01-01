@@ -21,6 +21,7 @@ const schema = z
     secrets: z.object({ signingKeys: z.string().min(1).optional(), cookieKeys: z.string().min(1).optional() }).strict().optional(),
     linkMinutes: z.number().int().positive().optional(),
     sessionDays: z.number().int().positive().optional(),
+    language: z.enum(["en", "de"]).optional(),
     texts: z.record(z.string(), z.string()).optional(),
     production: z.boolean().optional(),
   })

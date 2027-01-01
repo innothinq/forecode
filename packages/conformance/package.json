@@ -1,6 +1,6 @@
 {
   "name": "@forecode/conformance",
-  "version": "2.0.0-alpha.14",
+  "version": "2.0.0-beta.1",
   "description": "Test suites for adapters of forecode: what a store, event log, storage or bus must do",
   "keywords": [
     "forecode",

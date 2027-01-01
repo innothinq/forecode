@@ -16,16 +16,20 @@ export function borrow(member: Member, book: string): MemberEvent[] {
 
 Give it a name and a description, and the rest follows from it:
 
-- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, Claude calls it as a tool. Both hear
-  the same when they ask for a fourth book.
-- **Nothing is forgotten.** A year later you still see who borrowed what, and whether it was a person or an AI.
+- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, your AI assistant calls it as a
+  tool. Both hear the same when they ask for a fourth book.
+- **Nothing is forgotten.** Every change is written to an event log that only grows. A year later you still see who borrowed
+  what, and whether it was a person or an AI. What your app reads comes from views built from that log, made for the
+  question at hand, and rebuilt when the question changes.
 - **The architecture is there.** Rules, use cases and infrastructure have their place from the first file, so a new service
   starts with its first rule, not with a discussion.
+- **What every app needs is ready.** Sign-in, roles and permissions, a database, an event bus between services, files, mail,
+  secrets and scheduled jobs. Your code asks for them by what they do, and you set up none of them in code.
 - **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
   out in seconds without downtime.
 - **Where it runs is not in your code.** An adapter connects it to its surroundings: memory for tests, your laptop,
-  a Kubernetes cluster. One short file says what the service needs. AWS is next: there the same code will use native services
-  such as DynamoDB, without a change.
+  a Kubernetes cluster. One short file says what the service needs. Coming soon: AWS, where the same code will use native
+  services such as DynamoDB, without a change.
 - **It stays up to date.** When Next.js fixes a vulnerability, your next deployment has the fix. You do not touch `package.json`.
 
 ```sh
@@ -233,6 +237,36 @@ CMD ["node", "server.js"]
 - run: npx forecode test --local
 - run: npx forecode audit
 ```
+
+## The rest of the way, if you want it
+
+*forecode.dev is in closed alpha. Stay tuned.*
+
+The framework stands on its own. [forecode.dev](https://forecode.dev) is the place around it for a team: one connected way from
+an idea to a running app, so that here too you do only what matters most. Your AI assistant works on the same things as you do,
+over one MCP connection.
+
+| | |
+| --- | --- |
+| **Aim** | a goal you can measure, and the metrics that lead to it, seen as a tree |
+| **Find out** | ideas ranked by impact, confidence and ease; interviews and tests, whose results raise or lower that confidence |
+| **Decide** | requirements with acceptance criteria, event storming, decision records |
+| **Design and build** | every screen in every state, before and after a change, beside the rule that changed; a person approves |
+| **Test** | each test names the criterion it proves, so you see what is not covered yet |
+| **Release** | feature flags for a group or a share of users, A/B tests, canary releases that your own metrics promote or stop |
+| **Host and operate** | address, certificate, database, mail, logs and metrics, and fixes for vulnerable packages |
+| **Connect** | sign-in and who may do what, an event bus for your services, calls between them without copied tokens |
+
+**Evidence decides, not the loudest voice.** An idea starts with little confidence and earns more with every interview, test
+and launch. After a release you look at the metric it was meant to move: did it? Then the next idea builds on what you learned.
+
+One thread runs through all of it: from a release you get back to the requirement, the interview it came from, and the goal
+it serves.
+
+**A vault for personal data.** An event log never forgets, but a person may ask to be forgotten. On forecode.dev, names and
+addresses can live in a privacy vault, and events only point to them. Erase the entry, and the history still says what
+happened, but no longer to whom. In the data your team and its AI assistants look at, fields you mark as personal show a lock.
+Only people who may can open it, after a warning, and each time is recorded. An AI assistant never can.
 
 ## forecode.dev
 

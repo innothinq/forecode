@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** The version of forecode a new service starts with. */
-const VERSION = "2.0.0-alpha.14";
+const VERSION = "2.0.0-beta.1";
 
 /** `ACC` for `accounts`: the letters its requirements start with. */
 const prefix = (name: string) => name.replace(/[^a-z]/g, "").slice(0, 3).toUpperCase().padEnd(2, "X");
@@ -62,8 +62,8 @@ export const ${name.replace(/-/g, "_")}Model: Model<${Type} | undefined, ${Type}
 };
 
 export function create(state: ${Type} | undefined, title: string): ${Type}Event[] {
-  if (state) throw new RuleError("exists", "Gibt es schon.");
-  if (!title.trim()) throw new RuleError("title_required", "Bitte einen Titel angeben.");
+  if (state) throw new RuleError("exists", "It exists already.");
+  if (!title.trim()) throw new RuleError("title_required", "Please give a title.");
   return [{ type: "${name}.created", payload: { title: title.trim() } }];
 }
 `,
@@ -88,8 +88,8 @@ import { ${name.replace(/-/g, "_")} } from "../src/application/${name}.ts";
 it("${prefix(name)}-001-AC1: a ${name} has a title", async () => {
   const ports = await testPorts();
   const app = ${name.replace(/-/g, "_")}(ports);
-  const id = await app.create("Erster Titel", { id: "u1", origin: "person" });
-  expect(await app.get(id)).toEqual({ title: "Erster Titel" });
+  const id = await app.create("First title", { id: "u1", origin: "person" });
+  expect(await app.get(id)).toEqual({ title: "First title" });
   await expect(app.create(" ", { id: "u1", origin: "person" })).rejects.toMatchObject({ rule: "title_required" });
   await ports.close();
 });

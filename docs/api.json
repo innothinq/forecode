@@ -1,0 +1,52 @@
+{
+  "api": {
+    "stable": ["Api", "ApiError", "Client", "ClientOptions", "Context", "Fn", "Method", "Operation", "ServeOptions", "contract", "createClient", "defineApi", "fn", "handler", "mapping", "mcp", "routes"],
+    "adapter": [],
+    "experimental": []
+  },
+  "auth": {
+    "stable": ["BrowserSignIn", "BrowserSignInOptions", "IdentityAuthenticatorOptions", "SignInRefusal", "anyOf", "browserSignIn", "callerOf", "identityAuthenticator", "localAuthenticator"],
+    "adapter": [],
+    "experimental": ["ServiceAuthenticatorOptions", "ServiceTokensOptions", "serviceAuthenticator", "serviceTokens"]
+  },
+  "conformance": {
+    "stable": [],
+    "adapter": ["eventLogSuite", "storageSuite", "storeSuite"],
+    "experimental": ["eventBusSuite"]
+  },
+  "core": {
+    "stable": ["Actor", "AppendOptions", "Authenticator", "Caller", "Clock", "Collection", "CollectionDef", "ConcurrencyError", "EventLog", "ExecuteOptions", "FieldOf", "FieldType", "FindOptions", "ForbiddenError", "Ids", "IndexDef", "Loaded", "Mail", "Model", "NewEvent", "NotFoundError", "ObjectStorage", "Origin", "Page", "Ports", "Projection", "Projector", "Range", "RuleError", "Secrets", "ServiceDescriptor", "Store", "StoredEvent", "StreamRef", "Versioned", "WriteOptions", "defineCollection", "defineProjection", "defineService", "envSecrets", "execute", "load", "randomIds", "requireSecret", "systemClock"],
+    "adapter": ["Adapter", "Column", "FindPlan", "Language", "Route", "Scalar", "actorOf", "checkItem", "checkSecretName", "checkStorageKey", "columnName", "columnsOf", "compareRows", "compareValues", "decodeCursor", "encodeCursor", "hostsOf", "inRange", "keyOf", "languageOf", "messageFor", "parseRoute", "planFind", "streamName"],
+    "experimental": ["EventBus", "EventVersions", "SpecCheck", "SpecRequirement", "Upcast", "checkSpec", "criteriaNamedIn", "isSpecFile", "isTestFile", "readSpec", "relay", "versionedLog"]
+  },
+  "identity": {
+    "stable": ["ClientConfig", "Identity", "IdentityConfig", "IdentityOptions", "Texts", "createIdentity", "defaultTexts", "defineIdentity", "identityConfigFrom", "serveIdentity"],
+    "adapter": [],
+    "experimental": ["App", "AppView", "Apps", "People", "Person", "Status", "TokenInfo", "Tokens", "allowed", "fill", "identityApi", "identityApps", "identityPeople", "identityTokens", "normalizeEmail", "people", "registeredApps", "textsOf"]
+  },
+  "kubernetes": {
+    "stable": ["KubernetesTarget", "asList", "createPorts", "kubernetesManifests"],
+    "adapter": ["PostgresEventLog", "PostgresStore", "S3Config", "SqlClient", "fromPglite", "fromPostgresJs", "mailFromUrl", "migrate", "s3Storage", "storageFromEnv"],
+    "experimental": ["BusCredentials", "natsBus"]
+  },
+  "local": {
+    "stable": ["createPorts"],
+    "adapter": ["FileSecrets", "FileStorage", "OutboxMail", "localLayout"],
+    "experimental": []
+  },
+  "memory": {
+    "stable": ["FixedClock", "MemoryEventLog", "MemoryMail", "MemorySecrets", "MemoryStorage", "MemoryStore", "memoryPorts"],
+    "adapter": ["matchSubject"],
+    "experimental": ["MemoryBus"]
+  },
+  "next": {
+    "stable": ["RouteOptions", "route", "toResponse"],
+    "adapter": [],
+    "experimental": []
+  },
+  "runtime": {
+    "stable": ["MigrationError", "MigrationMode", "MigrationPlan", "ReadModel", "ReadModelVersion", "adapterFromEnv", "createPorts", "defineReadModel", "hasSnapshot", "migrateReadModel", "planMigration", "testPorts", "versionOf"],
+    "adapter": [],
+    "experimental": ["LOG_LEVELS", "LogLevel", "Runtime", "RuntimeClaims", "RuntimeKeys", "RuntimeLog", "RuntimeOptions", "TokenCheck", "platformKeys", "runtime", "tokenCheck"]
+  }
+}

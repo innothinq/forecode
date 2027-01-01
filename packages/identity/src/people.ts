@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Actor, type Ports } from "@forecode/core";
+import { ConcurrencyError, defineCollection, NotFoundError, RuleError, type Actor, type Ports, type Language } from "@forecode/core";
 import type { Apps } from "./apps.ts";
-import { defaultTexts, fill, type IdentityConfig } from "./config.ts";
+import { fill, textsOf, type IdentityConfig } from "./config.ts";
 
 /**
  * People, admission, roles and sign-in links. Every change is also an event, by the person's random ID:
@@ -77,7 +77,7 @@ export type LinkResult = { person: Person } | { error: "invalid" | "used" | "exp
 
 /** `apps`: the registered apps too, whose roles can be given; only the configured ones without it. */
 export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps) {
-  const texts = { ...defaultTexts, ...config.texts };
+  const texts = textsOf(config);
   const minutes = config.linkMinutes ?? 15;
   const limiter = new Limiter(() => ports.clock.now().getTime());
   const persons = ports.store.collection(people);
@@ -119,9 +119,10 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
      * any other address becomes a request (admins get a mail). The caller answers the same in every
      * case, so nobody learns who is admitted.
      */
-    async requestLink(rawEmail: string, uid: string, client: string): Promise<"sent" | "requested" | "ignored"> {
+    async requestLink(rawEmail: string, uid: string, client: string, language?: Language): Promise<"sent" | "requested" | "ignored"> {
+      const theirs = textsOf(config, language);
       const email = normalizeEmail(rawEmail);
-      if (!email) throw new RuleError("invalid_email", texts.invalidEmail);
+      if (!email) throw new RuleError("invalid_email", theirs.invalidEmail);
       if (!limiter.take(`email:${email}`, 5) || !limiter.take(`client:${client}`, 30)) return "ignored";
       // Admins and allowed addresses are admitted at once, also when they asked before being listed.
       const atOnce = allowed(email, [...(config.admission.allow ?? []), ...config.admission.admins]);
@@ -147,9 +148,9 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
       await ports.mail.send({
         from: config.mailFrom,
         to: [email],
-        subject: fill(texts.mailSubject, { name: config.name }),
-        text: fill(texts.mailText, { name: config.name, link, minutes }),
-        html: `<p>${fill(texts.confirm, { name: config.name })}:</p><p><a href="${link}">${texts.confirmButton}</a></p>`,
+        subject: fill(theirs.mailSubject, { name: config.name }),
+        text: fill(theirs.mailText, { name: config.name, link, minutes }),
+        html: `<p>${fill(theirs.confirm, { name: config.name })}:</p><p><a href="${link}">${theirs.confirmButton}</a></p>`,
       });
       return "sent";
     },
@@ -210,9 +211,9 @@ export function identityPeople(ports: Ports, config: IdentityConfig, apps?: Apps
 
     async grant(email: string, app: string, roles: string[], actor?: Actor): Promise<Person> {
       const known = config.apps?.[app]?.roles ?? (await apps?.get(app))?.roles;
-      if (!known) throw new RuleError("unknown_app", `Die App „${app}“ ist nicht konfiguriert.`);
+      if (!known) throw new RuleError("unknown_app", `The app "${app}" is not configured.`);
       const unknown = roles.filter((r) => !known.includes(r));
-      if (unknown.length) throw new RuleError("unknown_role", `Unbekannte Rollen für ${app}: ${unknown.join(", ")}`);
+      if (unknown.length) throw new RuleError("unknown_role", `Unknown roles for ${app}: ${unknown.join(", ")}`);
       return change(email, (p) => ({ ...p, roles: { ...p.roles, [app]: roles } }), "person.roles_granted", { app, roles }, actor);
     },
 
