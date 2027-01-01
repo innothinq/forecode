@@ -23,11 +23,13 @@ Give it a name and a description, and the rest follows from it:
   question at hand, and rebuilt when the question changes.
 - **The architecture is there.** Rules, use cases and infrastructure have their place from the first file, so a new service
   starts with its first rule, not with a discussion.
+- **What every app needs is ready.** Sign-in, roles and permissions, a database, an event bus between services, files, mail,
+  secrets and scheduled jobs. Your code asks for them by what they do, and you set up none of them in code.
 - **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
   out in seconds without downtime.
 - **Where it runs is not in your code.** An adapter connects it to its surroundings: memory for tests, your laptop,
-  a Kubernetes cluster. One short file says what the service needs. AWS is next: there the same code will use native services
-  such as DynamoDB, without a change.
+  a Kubernetes cluster. One short file says what the service needs. On AWS the same code uses native services such as
+  DynamoDB, without a change *(closed alpha, stay tuned)*.
 - **It stays up to date.** When Next.js fixes a vulnerability, your next deployment has the fix. You do not touch `package.json`.
 
 ```sh
@@ -238,6 +240,8 @@ CMD ["node", "server.js"]
 
 ## The rest of the way, if you want it
 
+*forecode.dev is in closed alpha. Stay tuned.*
+
 The framework stands on its own. [forecode.dev](https://forecode.dev) is the place around it for a team: one connected way from
 an idea to a running app, so that here too you do only what matters most. Your AI assistant works on the same things as you do,
 over one MCP connection.
@@ -248,8 +252,9 @@ over one MCP connection.
 | **Decide** | requirements with acceptance criteria, event storming, decision records |
 | **Design and build** | every screen in every state, before and after a change, beside the rule that changed; a person approves |
 | **Test** | each test names the criterion it proves, so you see what is not covered yet |
-| **Release** | feature flags for a group or a share of users, A/B tests, releases with a canary share and limits on your own metrics |
-| **Host and operate** | address, certificate, database, sign-in, mail, logs and metrics, and fixes for vulnerable packages |
+| **Release** | feature flags for a group or a share of users, A/B tests, canary releases that your own metrics promote or stop |
+| **Host and operate** | address, certificate, database, mail, logs and metrics, and fixes for vulnerable packages |
+| **Connect** | sign-in and who may do what, an event bus for your services, calls between them without copied tokens |
 
 One thread runs through all of it: from a release you get back to the requirement, and from there to the interview it came from.
 
@@ -257,8 +262,6 @@ One thread runs through all of it: from a release you get back to the requiremen
 addresses can live in a privacy vault, and events only point to them. Erase the entry, and the history still says what
 happened, but no longer to whom. In the data your team and its AI assistants look at, fields you mark as personal show a lock.
 Only people who may can open it, after a warning, and each time is recorded. An AI assistant never can.
-
-Canary shares are planned and judged on forecode.dev; splitting the traffic is still up to your gateway.
 
 ## forecode.dev
 
