@@ -4,6 +4,8 @@ import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { RECIPE_FILE, writeRecipe } from "./pack.ts";
+import { VERSION } from "./scaffold.ts";
 import { blocks, pin, versionsIn, type Resolved, type Stack } from "./stack.ts";
 
 interface Options {
@@ -19,10 +21,9 @@ interface Options {
 /**
  * Builds an app's image with the newest versions of its stack, in a copy of its folder. Before anything is
  * installed they are checked for known vulnerabilities, then the app's own check runs on them; if one fails, nothing is built and what runs stays. The image names
- * its versions in the label `dev.forecode.stack`.
+ * its versions in the label `dev.forecode.stack`. How it is built is forecode's (pack.ts).
  */
 export async function deploy({ dir, stack, image, push, allowVulnerable, run, tell }: Options): Promise<number> {
-  if (!existsSync(join(dir, "Dockerfile"))) throw new Error("No Dockerfile beside forecode.service.ts; --no-build rolls out an image you built");
   const work = await mkdtemp(join(tmpdir(), "forecode-deploy-"));
   try {
     const { stdout } = await promisify(execFile)("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: dir, maxBuffer: 64_000_000 });
@@ -45,8 +46,9 @@ export async function deploy({ dir, stack, image, push, allowVulnerable, run, te
       }
     }
     await rm(join(work, "node_modules"), { recursive: true, force: true });
+    await writeRecipe(work, `@forecode/cli@${VERSION}`);
     const label = `dev.forecode.stack=${versionsIn(resolved.lockfile, stack).join(" ")}`;
-    return await run("docker", ["buildx", "build", "--platform", "linux/amd64", "--label", label, "--tag", image, ...(push ? ["--push"] : []), work]);
+    return await run("docker", ["buildx", "build", "--file", join(work, RECIPE_FILE), "--platform", "linux/amd64", "--label", label, "--tag", image, ...(push ? ["--push"] : []), work]);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

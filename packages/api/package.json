@@ -1,6 +1,6 @@
 {
   "name": "@forecode/api",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "description": "Describe a function once, get an HTTP route, an MCP tool for AI assistants and a typed client",
   "keywords": [
     "forecode",

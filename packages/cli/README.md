@@ -189,7 +189,7 @@ stays as it is.
 1. It looks up the newest versions.
 2. It refuses a critical or high vulnerability in what runs.
 3. It installs the versions and runs `forecode check` with them.
-4. It builds your `Dockerfile` for `linux/amd64`. The copy has a `pnpm-lock.yaml` with the exact versions, and the image names
+4. It builds the image for `linux/amd64`. The copy has a `pnpm-lock.yaml` with the exact versions, and the image names
    them in the label `dev.forecode.stack`.
 5. It applies the manifests with `kubectl`.
 
@@ -209,25 +209,8 @@ You need Docker with buildx, `kubectl`, and a cluster with a Gateway API control
 npx forecode manifests --image ghcr.io/you/notes:1.0.0 --out notes.json
 ```
 
-A `Dockerfile` beside `forecode.service.ts` for Next.js with `output: "standalone"`:
-
-```dockerfile
-FROM node:24-alpine AS build
-RUN npm install -g pnpm@10
-WORKDIR /repo
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY . .
-RUN pnpm build
-
-FROM node:24-alpine
-WORKDIR /app
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=build /repo/.next/standalone ./
-COPY --from=build /repo/.next/static ./.next/static
-USER 1000
-CMD ["node", "server.js"]
-```
+How the image is built is forecode's part. It takes a Next.js app with `output: "standalone"`, or a program in `src/main.ts`,
+and makes a small image that runs without root and holds neither your `.env` files nor your Git history.
 
 ## CI
 
@@ -295,7 +278,7 @@ settings in `.forecode/`; `manifests` and `deploy` carry them with `--environmen
 | `forecode.service.ts has no stack` | add `stack: { … }`, or go on without `install`, `audit` and `upgrade` |
 | `Not deployed: see ✗ above` | `npx forecode upgrade <package>`, if the fix is in a new major version |
 | `The check for vulnerabilities did not take place` | the npm registry did not answer: try again |
-| `No Dockerfile beside forecode.service.ts` | add one, or build the image yourself and use `--no-build` |
+| `Nothing to run` | add a Next.js app, or `src/main.ts` at the root of the repository |
 
 ## More
 
