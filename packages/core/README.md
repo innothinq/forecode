@@ -70,6 +70,7 @@ On PostgreSQL this is a table with real columns and an index on `(owner, created
 | Ports | `Store`, `EventLog`, `EventBus`, `ObjectStorage`, `Mail`, `Secrets`, `Authenticator`, `Clock`, `Ids` |
 | `Projector`, `defineProjection` | read models built from the event log, and rebuilt when needed |
 | `relay` | sends events of the log to other services; a message can arrive more than once |
+| `versionedLog` | reads events of an earlier form in the newest one: `versionedLog(ports.log, { "note.created": { 2: (p) => ({ title: p.name }) } })` (experimental) |
 | `defineService` | says what a service needs (`uses: { database, bus, storage, mail }`), for every target |
 | `RuleError`, `NotFoundError`, `ForbiddenError`, `ConcurrencyError` | refusals, which `@forecode/api` answers as 422, 404, 403 and 409 |
 

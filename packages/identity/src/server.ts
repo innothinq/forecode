@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { exportJWK, generateKeyPair } from "jose";
 import Provider, { errors, type ClientMetadata, type Configuration } from "oidc-provider";
-import { RuleError, type Caller, type Ports } from "@forecode/core";
+import { RuleError, type Caller, type Ports, languageOf, type Language } from "@forecode/core";
 import { handler, type Api, type ServeOptions } from "@forecode/api";
 import { identityApps, type Apps } from "./apps.ts";
 import { identityApi } from "./api.ts";
 import { storeAdapter } from "./adapter.ts";
-import { defaultTexts, fill, type IdentityConfig, type Texts } from "./config.ts";
+import { fill, textsOf, type IdentityConfig } from "./config.ts";
 import { identityPeople, type People } from "./people.ts";
 import { identityTokens, type Tokens } from "./tokens.ts";
 
@@ -35,7 +35,6 @@ export interface IdentityOptions {
 }
 
 export async function createIdentity(ports: Ports, config: IdentityConfig, options: IdentityOptions = {}): Promise<Identity> {
-  const texts: Texts = { ...defaultTexts, ...config.texts };
   const production = config.production ?? process.env.NODE_ENV === "production";
   const days = config.sessionDays ?? 30;
   const apps = identityApps(ports, config);
@@ -71,7 +70,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     },
     renderError: (ctx, _out, error) => {
       ctx.type = "html";
-      ctx.body = page(config.name, `<p>${escape((error as Error).message)}</p>`);
+      ctx.body = page(config.name, `<p>${escape((error as Error).message)}</p>`, "en");
     },
   } satisfies Configuration);
   provider.proxy = true;
@@ -97,12 +96,14 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     },
   });
 
+  const language = (req: IncomingMessage) => languageOf(req.headers["accept-language"], config.language);
   const html = (res: ServerResponse, status: number, body: string) => {
-    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    res.end(page(config.name, body));
+    res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept-language" });
+    res.end(page(config.name, body, language(res.req)));
   };
 
   async function interaction(req: IncomingMessage, res: ServerResponse, uid: string, rest: string) {
+    const texts = textsOf(config, language(req));
     const details = await provider.interactionDetails(req, res);
     if (details.uid !== uid) throw new errors.SessionNotFound("interaction mismatch");
     const title = `<h1>${escape(fill(texts.signIn, { name: config.name }))}</h1>`;
@@ -129,7 +130,7 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     if (rest === "/email" && req.method === "POST") {
       const body = await form_(req);
       try {
-        await people.requestLink(body.get("email") ?? "", uid, String(details.params.client_id));
+        await people.requestLink(body.get("email") ?? "", uid, String(details.params.client_id), language(req));
       } catch (error) {
         if (error instanceof RuleError) return html(res, 400, form(`<p class="error">${escape(error.message)}</p>`));
         // the mail server does not answer: say so, rather than leave the form waiting
@@ -171,9 +172,9 @@ export async function createIdentity(ports: Ports, config: IdentityConfig, optio
     try {
       await interaction(req, res, match[1]!, match[2] ?? "");
     } catch (error) {
-      if (error instanceof errors.SessionNotFound) return html(res, 400, `<p>${escape(texts.sameBrowser)}</p>`);
+      if (error instanceof errors.SessionNotFound) return html(res, 400, `<p>${escape(textsOf(config, language(req)).sameBrowser)}</p>`);
       console.error(error);
-      return html(res, 500, "<p>Ein unerwarteter Fehler ist aufgetreten.</p>");
+      return html(res, 500, `<p>${escape(textsOf(config, language(req)).unexpected)}</p>`);
     }
   }
 
@@ -260,8 +261,8 @@ async function form_(req: IncomingMessage): Promise<URLSearchParams> {
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function page(name: string, body: string): string {
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+function page(name: string, body: string, language: Language): string {
+  return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(name)}</title><style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:12vh auto;padding:0 1rem;color:#1d1d1f;background:#fff}
 h1{font-size:1.3rem}label{display:block;margin:1rem 0}input{display:block;width:100%;box-sizing:border-box;padding:.6rem;margin-top:.3rem;font:inherit;border:1px solid #bbb;border-radius:6px}

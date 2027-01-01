@@ -13,7 +13,7 @@ export function identityApi(config: IdentityConfig, people: People, tokens: Toke
     const caller = actor as Caller | undefined;
     if (caller && platform) return caller;
     const person = caller && (await people.byId(caller.id));
-    if (!person || !config.admission.admins.includes(person.email)) throw new ForbiddenError("Nur für Admins.");
+    if (!person || !config.admission.admins.includes(person.email)) throw new ForbiddenError("Only for admins.");
     return caller!;
   };
   return defineApi({

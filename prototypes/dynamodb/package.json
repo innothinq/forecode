@@ -1,0 +1,12 @@
+{
+  "name": "@forecode-prototypes/dynamodb",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1200.0",
+    "@aws-sdk/util-dynamodb": "^3.996.0",
+    "@forecode/core": "workspace:*",
+    "@forecode/memory": "workspace:*"
+  }
+}

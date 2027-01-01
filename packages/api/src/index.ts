@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ForbiddenError, NotFoundError, RuleError, type Actor } from "@forecode/core";
+import { ForbiddenError, NotFoundError, RuleError, messageFor, type Actor } from "@forecode/core";
 import { toResponse } from "@forecode/next";
 
 /**
@@ -198,7 +198,7 @@ export function handler(api: Api, options: ServeOptions = {}): (request: Request
     const url = new URL(request.url);
     const candidates = routes.filter((r) => r.regex.test(url.pathname));
     const route = candidates.find((r) => r.op.method === request.method);
-    if (!route) return candidates.length ? json(405, { error: "method_not_allowed" }) : json(404, { error: "not_found", message: "Diese Funktion gibt es nicht." });
+    if (!route) return candidates.length ? json(405, { error: "method_not_allowed" }) : json(404, { error: "not_found", message: messageFor("noFunction", request) });
     try {
       const match = route.regex.exec(url.pathname)!;
       const params = Object.fromEntries(route.names.map((n, i) => [n, decodeURIComponent(match[i + 1]!)]));
@@ -210,7 +210,7 @@ export function handler(api: Api, options: ServeOptions = {}): (request: Request
       }
       return await invoke(route.f, route.op, { ...raw, ...params }, request, options);
     } catch (error) {
-      return toResponse(error);
+      return toResponse(error, request);
     }
   };
 }
@@ -223,7 +223,7 @@ function granted(actor: Actor | undefined, op: Operation): void {
 
 async function invoke(f: Fn, op: Operation, raw: unknown, request: Request, options: ServeOptions): Promise<Response> {
   const actor = await options.actor?.(request);
-  if (!actor && !op.public) return json(401, { error: "unauthenticated", message: "Bitte anmelden." });
+  if (!actor && !op.public) return json(401, { error: "unauthenticated", message: messageFor("unauthenticated", request) });
   granted(actor, op);
   const output = await observed(options, op, () => f.handle(f.input.parse(raw), { actor, request }));
   return output === undefined ? new Response(null, { status: 204 }) : json(op.status, output);
@@ -275,7 +275,7 @@ export function mcp(api: Api, options: ServeOptions & { name: string; version?: 
         const op = byTool.get(String(message.params?.name));
         if (!op) return fail(-32602, `Unknown tool: ${String(message.params?.name)}`);
         const actor = await options.actor?.(request);
-        if (!actor && !op.public) return json(401, { jsonrpc: "2.0", id: message.id, error: { code: -32001, message: "Bitte anmelden." } });
+        if (!actor && !op.public) return json(401, { jsonrpc: "2.0", id: message.id, error: { code: -32001, message: messageFor("unauthenticated", request) } });
         try {
           granted(actor, op);
           const f = api[op.service]![op.name]!;
@@ -283,7 +283,7 @@ export function mcp(api: Api, options: ServeOptions & { name: string; version?: 
           const content = [{ type: "text", text: output === undefined ? "OK" : JSON.stringify(output) }];
           return reply(output !== null && typeof output === "object" && !Array.isArray(output) ? { content, structuredContent: output } : { content });
         } catch (error) {
-          const response = toResponse(error);
+          const response = toResponse(error, request);
           const body = (await response.json()) as { message?: string; issues?: unknown };
           return reply({ content: [{ type: "text", text: body.message ?? JSON.stringify(body.issues ?? body) }], isError: true });
         }

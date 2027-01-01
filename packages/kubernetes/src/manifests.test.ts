@@ -70,6 +70,14 @@ describe("kubernetes manifests", () => {
     expect(JSON.stringify(manifests)).not.toMatch(/password/i);
   });
 
+  it("gives a service that stores files its store by reference, and an address only when the cluster has one", () => {
+    const stores = { ...service, uses: { storage: true } };
+    const of = (s3Endpoint?: string) => (kubernetesManifests(stores, { image: "x", s3Endpoint }).find((m) => m.kind === "Deployment") as any).spec.template.spec.containers[0];
+    expect(of().envFrom).toContainEqual({ secretRef: { name: "readings-s3" } });
+    expect(of().env.some((e: any) => e.name === "S3_ENDPOINT")).toBe(false);
+    expect(of("http://s3.local").env).toContainEqual({ name: "S3_ENDPOINT", value: "http://s3.local" });
+  });
+
   it("runs hardened and jobs without probes", () => {
     expect(container.securityContext).toMatchObject({ runAsNonRoot: true, readOnlyRootFilesystem: true });
     const job = (manifests.find((m) => m.kind === "CronJob") as any).spec.jobTemplate.spec.template.spec.containers[0];

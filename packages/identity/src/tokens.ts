@@ -42,11 +42,11 @@ export function identityTokens(ports: Ports, config: IdentityConfig, people: Peo
 
     async create(actor: Actor, input: { app: string; scopes: string[]; name: string; days?: number }) {
       const person = await people.byId(actor.id);
-      if (person?.status !== "admitted") throw new ForbiddenError("Nur zugelassene Personen können Tokens erstellen.");
+      if (person?.status !== "admitted") throw new ForbiddenError("Only admitted people can create tokens.");
       const app = config.apps?.[input.app];
-      if (!app) throw new RuleError("unknown_app", `Die App „${input.app}“ ist nicht konfiguriert.`);
+      if (!app) throw new RuleError("unknown_app", `The app "${input.app}" is not configured.`);
       const unknown = input.scopes.filter((s) => !(app.scopes ?? []).includes(s));
-      if (unknown.length) throw new RuleError("unknown_scope", `Unbekannte Scopes für ${input.app}: ${unknown.join(", ")}`);
+      if (unknown.length) throw new RuleError("unknown_scope", `Unknown scopes for ${input.app}: ${unknown.join(", ")}`);
       const days = Math.min(input.days ?? 90, 365);
       const id = randomBytes(9).toString("base64url");
       const secret = randomBytes(32).toString("base64url");
@@ -71,7 +71,7 @@ export function identityTokens(ports: Ports, config: IdentityConfig, people: Peo
 
     async revoke(actor: Actor, id: string, asAdmin = false): Promise<void> {
       const found = await store.get({ id });
-      if (!found) throw new NotFoundError("Dieses Token gibt es nicht.");
+      if (!found) throw new NotFoundError("There is no such token.");
       if (found.value.personId !== actor.id && !asAdmin) throw new ForbiddenError("Nur das eigene Token kann widerrufen werden.");
       if (found.value.revokedAt) return;
       await store.put({ ...found.value, revokedAt: now() }, { expectedVersion: found.version });

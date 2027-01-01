@@ -62,8 +62,8 @@ export const ${name.replace(/-/g, "_")}Model: Model<${Type} | undefined, ${Type}
 };
 
 export function create(state: ${Type} | undefined, title: string): ${Type}Event[] {
-  if (state) throw new RuleError("exists", "Gibt es schon.");
-  if (!title.trim()) throw new RuleError("title_required", "Bitte einen Titel angeben.");
+  if (state) throw new RuleError("exists", "It exists already.");
+  if (!title.trim()) throw new RuleError("title_required", "Please give a title.");
   return [{ type: "${name}.created", payload: { title: title.trim() } }];
 }
 `,
@@ -88,8 +88,8 @@ import { ${name.replace(/-/g, "_")} } from "../src/application/${name}.ts";
 it("${prefix(name)}-001-AC1: a ${name} has a title", async () => {
   const ports = await testPorts();
   const app = ${name.replace(/-/g, "_")}(ports);
-  const id = await app.create("Erster Titel", { id: "u1", origin: "person" });
-  expect(await app.get(id)).toEqual({ title: "Erster Titel" });
+  const id = await app.create("First title", { id: "u1", origin: "person" });
+  expect(await app.get(id)).toEqual({ title: "First title" });
   await expect(app.create(" ", { id: "u1", origin: "person" })).rejects.toMatchObject({ rule: "title_required" });
   await ports.close();
 });

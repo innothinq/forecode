@@ -19,6 +19,12 @@ export interface ObjectStorage {
   list(prefix: string): Promise<string[]>;
 }
 
+/** A key is a path below the store: no empty part, no `.` or `..`, so it means the same in a folder and in S3. */
+export function checkStorageKey(key: string): string {
+  if (key.split("/").some((p) => p === "" || p === "." || p === "..")) throw new Error(`invalid storage key "${key}"`);
+  return key;
+}
+
 export interface Mail {
   /** `from` defaults to the adapter's sender. */
   send(message: { from?: string; to: string[]; subject: string; text: string; html?: string }): Promise<void>;

@@ -14,12 +14,13 @@ const REDIRECT = "http://localhost:9999/callback";
 /** A browser: follows nothing by itself, keeps cookies. */
 class Browser {
   private readonly cookies = new Map<string, string>();
-  constructor(private readonly base: string) {}
+  constructor(private readonly base: string, private readonly language = "de-DE,de;q=0.9,en;q=0.8") {}
   async go(path: string, init: { method?: string; form?: Record<string, string> } = {}) {
     const res = await fetch(new URL(path, this.base), {
       method: init.method ?? (init.form ? "POST" : "GET"),
       redirect: "manual",
       headers: {
+        "accept-language": this.language,
         cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "),
         ...(init.form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
       },
@@ -74,7 +75,7 @@ describe("identity: OIDC with magic links", () => {
     await ports.close();
   });
 
-  async function startSignIn(browser: Browser) {
+  async function startSignIn(browser: Browser, button = "Anmeldelink senden") {
     const verifier = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     const query = new URLSearchParams({
@@ -91,7 +92,7 @@ describe("identity: OIDC with magic links", () => {
     expect(auth.status).toBe(303);
     const uid = /^\/interaction\/([^/]+)$/.exec(auth.location!)![1]!;
     const form = await browser.go(auth.location!);
-    expect(form.text).toContain("Anmeldelink senden");
+    expect(form.text).toContain(button);
     return { uid, verifier };
   }
 
@@ -99,6 +100,16 @@ describe("identity: OIDC with magic links", () => {
     const sent = mail().sent.filter((m) => m.to.includes(to)).at(-1);
     return new URL(/https?:\/\/\S+/.exec(sent!.text)![0]).pathname;
   };
+
+  it("speaks English to a browser that does not ask for German, on the pages and in the mail", async () => {
+    const browser = new Browser(issuer, "fr, en;q=0.8");
+    const { uid } = await startSignIn(browser, "Send sign-in link");
+    const sent = await browser.go(`/interaction/${uid}/email`, { form: { email: "ayse@example.com" } });
+    expect(sent.text).toContain('<html lang="en">');
+    expect(sent.text).toContain("If the address is admitted");
+    expect(mail().sent.at(-1)).toMatchObject({ subject: "Accounts: your sign-in link" });
+    expect((await browser.go(linkOf("ayse@example.com"))).text).toContain("Sign in now");
+  });
 
   it("signs in by a link: code with PKCE, ID token with the issuer's keys, roles in userinfo", async () => {
     const browser = new Browser(issuer);
@@ -189,7 +200,7 @@ describe("identity: OIDC with magic links", () => {
     await browser.go(`/interaction/${uid}/email`, { form: { email: "fremd@example.org" } });
     expect(answer.text).toContain("Wenn die Adresse zugelassen ist");
     expect(mail().sent.filter((m) => m.to.includes("fremd@example.org"))).toEqual([]);
-    expect(mail().sent.filter((m) => m.to.includes("admin@example.com")).map((m) => m.subject)).toEqual(["Accounts: Anfrage von fremd@example.org"]);
+    expect(mail().sent.filter((m) => m.to.includes("admin@example.com")).map((m) => m.subject)).toEqual(["Accounts: request from fremd@example.org"]);
 
     await identity.people.admit("fremd@example.org");
     await browser.go(`/interaction/${uid}/email`, { form: { email: "fremd@example.org" } });
@@ -301,17 +312,17 @@ describe("identity: OIDC with magic links", () => {
     expect((await authorize(new Browser(issuer), "studio", "https://evil.example.org/cb")).status).toBe(400);
     await identity.people.admit("ayse@example.com");
     await identity.people.grant("ayse@example.com", "studio", ["editor"]);
-    await expect(identity.people.grant("ayse@example.com", "studio", ["leser"])).rejects.toThrow(/Unbekannte Rollen/);
+    await expect(identity.people.grant("ayse@example.com", "studio", ["leser"])).rejects.toThrow(/Unknown roles/);
     // changed again: the new redirect and roles count
     await identity.apps.register({ id: "studio", redirectUris: [studio, "https://studio.example.org/cb"], roles: ["editor", "viewer"] }, admin);
     expect((await authorize(new Browser(issuer), "studio", "https://studio.example.org/cb")).status).toBe(303);
     await identity.people.grant("ayse@example.com", "studio", ["viewer"]);
-    await expect(identity.apps.register({ id: "atlas", redirectUris: [REDIRECT], roles: [] }, admin)).rejects.toThrow(/konfiguriert/);
-    await expect(identity.apps.register({ id: "Bad App", redirectUris: [studio], roles: [] }, admin)).rejects.toThrow(/Name/);
-    await expect(identity.apps.register({ id: "studio-two", redirectUris: ["javascript:alert(1)"], roles: [] }, admin)).rejects.toThrow(/Adresse/);
+    await expect(identity.apps.register({ id: "atlas", redirectUris: [REDIRECT], roles: [] }, admin)).rejects.toThrow(/is configured/);
+    await expect(identity.apps.register({ id: "Bad App", redirectUris: [studio], roles: [] }, admin)).rejects.toThrow(/valid name/);
+    await expect(identity.apps.register({ id: "studio-two", redirectUris: ["javascript:alert(1)"], roles: [] }, admin)).rejects.toThrow(/valid address/);
     await identity.apps.remove("studio", admin);
     expect((await authorize(new Browser(issuer), "studio", studio)).status).toBe(400);
-    await expect(identity.apps.remove("atlas", admin)).rejects.toThrow(/konfiguriert/);
+    await expect(identity.apps.remove("atlas", admin)).rejects.toThrow(/is configured/);
   });
 
   it("lists the people of an app and sets their access to it in one step", async () => {
@@ -333,9 +344,9 @@ describe("identity: OIDC with magic links", () => {
     const { api } = identity;
     const someone = { actor: { id: "p-someone", origin: "person" as const } };
     const input = { id: "studio", redirectUris: ["https://studio.example.com/cb"], roles: ["editor"] };
-    await expect(api.apps.register.handle(api.apps.register.input.parse(input), someone)).rejects.toThrow(/Admins/);
-    await expect(api.people.access.handle({ email: "a@example.org", app: "atlas", roles: ["leser"] }, someone)).rejects.toThrow(/Admins/);
-    await expect(api.people.ofApp.handle({ app: "atlas" }, someone)).rejects.toThrow(/Admins/);
+    await expect(api.apps.register.handle(api.apps.register.input.parse(input), someone)).rejects.toThrow(/Only for admins/);
+    await expect(api.people.access.handle({ email: "a@example.org", app: "atlas", roles: ["leser"] }, someone)).rejects.toThrow(/Only for admins/);
+    await expect(api.people.ofApp.handle({ app: "atlas" }, someone)).rejects.toThrow(/Only for admins/);
     // through the runtime API: the platform has checked who may (forecode.dev: the app's leads)
     const platform = { ...someone, platform: true };
     await api.apps.register.handle(api.apps.register.input.parse(input), platform);
@@ -346,7 +357,7 @@ describe("identity: OIDC with magic links", () => {
 
   it("refuses roles an app does not have", async () => {
     await identity.people.admit("ayse@example.com");
-    await expect(identity.people.grant("ayse@example.com", "atlas", ["kaiser"])).rejects.toThrow(/Unbekannte Rollen/);
-    await expect(identity.people.grant("ayse@example.com", "nope", [])).rejects.toThrow(/nicht konfiguriert/);
+    await expect(identity.people.grant("ayse@example.com", "atlas", ["kaiser"])).rejects.toThrow(/Unknown roles/);
+    await expect(identity.people.grant("ayse@example.com", "nope", [])).rejects.toThrow(/not configured/);
   });
 });

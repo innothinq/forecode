@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
-import { checkSecretName, envSecrets, randomIds, systemClock, type Mail, type ObjectStorage, type Ports, type Secrets } from "@forecode/core";
+import { checkSecretName, checkStorageKey, envSecrets, randomIds, systemClock, type Mail, type ObjectStorage, type Ports, type Secrets } from "@forecode/core";
 import { fromPglite, mailFromUrl, migrate, PostgresEventLog, PostgresStore } from "@forecode/kubernetes";
 import { MemoryBus, MemoryMail, MemorySecrets, MemoryStorage } from "@forecode/memory";
 
@@ -54,11 +54,7 @@ export class FileStorage implements ObjectStorage {
   constructor(private readonly root: string) {}
 
   private path(key: string): string {
-    const parts = key.split("/");
-    if (!key || key.startsWith("/") || parts.some((p) => p === "" || p === "." || p === "..")) {
-      throw new Error(`invalid storage key "${key}"`);
-    }
-    return join(this.root, ...parts);
+    return join(this.root, ...checkStorageKey(key).split("/"));
   }
 
   async put(key: string, body: Uint8Array): Promise<void> {

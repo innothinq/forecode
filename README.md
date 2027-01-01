@@ -19,9 +19,11 @@ export function borrow(member: Member, book: string): MemberEvent[] {
 
 Give it a name and a description, and the rest follows from it:
 
-- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, Claude calls it as a tool. Both hear
-  the same when they ask for a fourth book.
-- **Nothing is forgotten.** A year later you still see who borrowed what, and whether it was a person or an AI.
+- **Everyone gets the same answer.** Your web app calls it over HTTP with a typed client, your AI assistant calls it as a
+  tool. Both hear the same when they ask for a fourth book.
+- **Nothing is forgotten.** Every change is written to an event log that only grows. A year later you still see who borrowed
+  what, and whether it was a person or an AI. What your app reads comes from views built from that log, made for the
+  question at hand, and rebuilt when the question changes.
 - **The architecture is there.** Rules, use cases and infrastructure have their place from the first file, so a new service
   starts with its first rule, not with a discussion.
 - **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
@@ -217,6 +219,30 @@ The adapters:
 
 An adapter for AWS and a port for full-text search are planned; see the [vision](docs/vision.md).
 
+## The rest of the way, if you want it
+
+The framework stands on its own. [forecode.dev](https://forecode.dev) is the place around it for a team: one connected way from
+an idea to a running app, so that here too you do only what matters most. Your AI assistant works on the same things as you do,
+over one MCP connection.
+
+| | |
+| --- | --- |
+| **Find out** | goals, ideas ranked by evidence, interviews and other user research, journey maps |
+| **Decide** | requirements with acceptance criteria, event storming, decision records |
+| **Design and build** | every screen in every state, before and after a change, beside the rule that changed; a person approves |
+| **Test** | each test names the criterion it proves, so you see what is not covered yet |
+| **Release** | feature flags for a group or a share of users, A/B tests, releases with a canary share and limits on your own metrics |
+| **Host and operate** | address, certificate, database, sign-in, mail, logs and metrics, and fixes for vulnerable packages |
+
+One thread runs through all of it: from a release you get back to the requirement, and from there to the interview it came from.
+
+**A vault for personal data.** An event log never forgets, but a person may ask to be forgotten. On forecode.dev, names and
+addresses can live in a privacy vault, and events only point to them. Erase the entry, and the history still says what
+happened, but no longer to whom. In the data your team and its AI assistants look at, fields you mark as personal show a lock.
+Only people who may can open it, after a warning, and each time is recorded. An AI assistant never can.
+
+Canary shares are planned and judged on forecode.dev; splitting the traffic is still up to your gateway.
+
 ## Is it for you?
 
 It fits if you write several small services with real rules, want to know who changed what, or want people and AI
@@ -244,6 +270,11 @@ pnpm typecheck
 pnpm build            # dist/ of every package (JavaScript and types)
 pnpm forecode help
 ```
+
+## More
+
+[Changelog](CHANGELOG.md) · [What a version promises](docs/decisions/0008-stability.md) · [Backup and restore](docs/backup.md) ·
+[Report a vulnerability](SECURITY.md)
 
 ## Licence
 
