@@ -10,16 +10,16 @@ deploys it to Kubernetes. You write the rules of your domain; the command brings
 - **One file describes how it runs.** `forecode.service.ts` says what the service needs; the command writes the
   Kubernetes manifests.
 
-> **Alpha.** Commands and files can still change. Install with `@next`.
+> **Alpha.** Commands and files can still change.
 
 ## Quick start
 
 You need Node 22.18 or later. pnpm is used for installing; the command brings it along.
 
 ```sh
-npx @forecode/cli@next new notes
+npx @forecode/cli new notes
 cd notes
-npx @forecode/cli@next install
+npx @forecode/cli install
 npx forecode check
 ```
 
@@ -203,7 +203,7 @@ CMD ["node", "server.js"]
 ## CI
 
 ```yaml
-- run: npx @forecode/cli@next install
+- run: npx @forecode/cli install
 - run: npx forecode check
 - run: npx forecode test --local
 - run: npx forecode audit

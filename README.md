@@ -16,16 +16,16 @@ its use cases as plain functions. From them you get:
 Your code never names a database, a mail server or a cloud. It uses **ports** (store, event log, storage, mail …), and
 an **adapter** fills them in for where the service runs: memory, your laptop or a cluster.
 
-> **Status: alpha.** The API can still change between versions. Install with the tag `@next`: without it npm gives an older alpha.
+> **Status: alpha.** The API can still change between versions.
 
 ## Quick start
 
 You need Node 22.18 or later.
 
 ```sh
-npx @forecode/cli@next new notes
+npx @forecode/cli new notes
 cd notes
-npx @forecode/cli@next install
+npx @forecode/cli install
 npx forecode test          # in memory, in milliseconds
 npx forecode test --local  # the same tests on PostgreSQL, in-process
 ```
@@ -175,8 +175,8 @@ into the path; `http: { method, path }` overrides the route.
 Most services need `core`, `runtime`, `api` and the CLI:
 
 ```sh
-npm install @forecode/core@next @forecode/runtime@next @forecode/api@next zod@4
-npm install -D @forecode/cli@next vitest
+npm install @forecode/core @forecode/runtime @forecode/api zod@4
+npm install -D @forecode/cli vitest
 ```
 
 | Package | What it is for |

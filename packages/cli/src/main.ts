@@ -120,7 +120,7 @@ export async function main(argv: string[]): Promise<number> {
       const name = args[0];
       if (!name) throw new Error("forecode new <name>");
       const dir = await newService(resolve(name), name);
-      console.log(`Created ${dir}. Next: cd ${name} && npx @forecode/cli@next install && npx forecode test`);
+      console.log(`Created ${dir}. Next: cd ${name} && npx @forecode/cli install && npx forecode test`);
       return 0;
     }
     case "manifests": {

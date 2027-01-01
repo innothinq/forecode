@@ -3,7 +3,7 @@
 Gives a forecode service its ports for where it runs, so the service itself never knows.
 
 ```sh
-npm install @forecode/runtime@next
+npm install @forecode/runtime
 ```
 
 ```ts
@@ -78,5 +78,4 @@ replicas pick up the new version on their next event.
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

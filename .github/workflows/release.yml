@@ -1,4 +1,5 @@
-# Publishes every package to npm when a tag v<version> is pushed (pre-releases under the dist-tag `next`).
+# Publishes every package to npm when a tag v<version> is pushed (a pre-release under the
+# dist-tag `latest` until there is a stable version, then under `next`).
 # Trusted publishing: no token; npm trusts this workflow of innothinq/forecode (configured per package
 # on npmjs.com) and adds provenance.
 name: Release
@@ -27,7 +28,9 @@ jobs:
       - name: Publish
         run: |
           tag=latest
-          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          # The alpha is all there is: npm shows and installs `latest`, so it is the newest one.
+          latest=$(npm view @forecode/core dist-tags.latest)
+          case "$GITHUB_REF_NAME" in *-*) case "$latest" in *-*) ;; *) tag=next ;; esac ;; esac
           version="${GITHUB_REF_NAME#v}"
           mkdir -p .packs
           for dir in packages/*; do

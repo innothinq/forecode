@@ -3,7 +3,7 @@
 One use case as a Next.js route handler: checked input, a known caller, and errors as the right status.
 
 ```sh
-npm install @forecode/next@next zod@4
+npm install @forecode/next zod@4
 ```
 
 ```ts
@@ -30,5 +30,4 @@ For a whole API, with MCP tools and a client, use [`@forecode/api`](https://www.
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

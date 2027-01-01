@@ -4,7 +4,7 @@ Test suites that say what a port of forecode must do. If you write an adapter, f
 when it passes them.
 
 ```sh
-npm install -D @forecode/conformance@next vitest
+npm install -D @forecode/conformance vitest
 ```
 
 ```ts
@@ -26,5 +26,4 @@ An adapter package named `@forecode/<name>` that exports `createPorts` is loaded
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

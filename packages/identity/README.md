@@ -8,7 +8,7 @@ app that speaks OIDC can use it.
 - **Personal tokens** for AIs and scripts: for one app, with scopes, expiring and revocable.
 
 ```sh
-npm install @forecode/identity@next @forecode/runtime@next
+npm install @forecode/identity @forecode/runtime
 ```
 
 ```ts
@@ -59,5 +59,4 @@ runtime API. Its fixed apps may be none; the platform registers those it connect
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

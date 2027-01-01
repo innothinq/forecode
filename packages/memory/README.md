@@ -6,7 +6,7 @@ You rarely install it yourself: `testPorts()` of [`@forecode/runtime`](https://w
 `forecode test` use it. Directly, it lets a test set the clock and read the mail:
 
 ```sh
-npm install -D @forecode/memory@next
+npm install -D @forecode/memory
 ```
 
 ```ts
@@ -26,5 +26,4 @@ It passes the same [conformance suites](https://www.npmjs.com/package/@forecode/
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

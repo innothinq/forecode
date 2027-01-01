@@ -4,10 +4,10 @@ The base of every [forecode](https://github.com/innothinq/forecode) service: the
 its rules. No dependencies, and no word about PostgreSQL, S3 or any other technology.
 
 ```sh
-npm install @forecode/core@next @forecode/runtime@next
+npm install @forecode/core @forecode/runtime
 ```
 
-To start a new service, `npx @forecode/cli@next new <name>` sets this up for you.
+To start a new service, `npx @forecode/cli new <name>` sets this up for you.
 
 ## Rules and events
 
@@ -76,5 +76,4 @@ On PostgreSQL this is a table with real columns and an index on `(owner, created
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

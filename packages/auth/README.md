@@ -3,7 +3,7 @@
 Tells a forecode service who is calling: a signed-in person, an AI with a personal token, or another service.
 
 ```sh
-npm install @forecode/auth@next
+npm install @forecode/auth
 ```
 
 ```ts
@@ -30,5 +30,4 @@ What a caller may do is a rule of your domain.
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.

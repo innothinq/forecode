@@ -3,7 +3,7 @@
 Runs a forecode service in a Kubernetes cluster: the ports on PostgreSQL, NATS and SMTP, and the manifests to deploy it.
 
 ```sh
-npm install @forecode/kubernetes@next
+npm install @forecode/kubernetes
 npx forecode manifests --image ghcr.io/you/notes:1.0.0       # look at them
 npx forecode deploy --image ghcr.io/you/notes:1.0.0 --apply  # deploy with kubectl
 ```
@@ -48,5 +48,4 @@ Send events out of the event log with `relay` of `@forecode/core`.
 ## About forecode
 
 [forecode](https://github.com/innothinq/forecode) is a TypeScript framework for small services: write the domain, forecode
-does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha; `@next` installs the
-current version. Apache-2.0.
+does the rest. Start with its [quick start](https://github.com/innothinq/forecode#quick-start). It is in alpha. Apache-2.0.
