@@ -22,7 +22,8 @@ export interface IdentityAuthenticatorOptions {
 
 /**
  * Bearer tokens checked with the identity service: a personal token of an AI by introspection, an access
- * token of a signed-in person by userinfo. Answers are cached briefly, by the token's hash.
+ * token of a signed-in person by userinfo; one that says nothing about a person is an agent's, connected by
+ * OAuth, and is introspected too. Answers are cached briefly, by the token's hash.
  */
 export function identityAuthenticator(options: IdentityAuthenticatorOptions): Authenticator {
   const send = options.fetch ?? ((request: Request) => fetch(request));
@@ -31,20 +32,22 @@ export function identityAuthenticator(options: IdentityAuthenticatorOptions): Au
   const prefix = `${options.tokenPrefix ?? "fc"}_`;
   const cache = new Map<string, { caller: Caller | undefined; until: number }>();
 
+  async function introspect(token: string): Promise<Caller | undefined> {
+    const res = await send(
+      new Request(new URL("/api/tokens/introspect", options.issuer), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, app: options.app }),
+      }),
+    );
+    if (!res.ok) throw new Error(`identity: introspection answered ${res.status}`);
+    return ((await res.json()) as { caller: Caller | null }).caller ?? undefined;
+  }
+
   async function lookup(token: string): Promise<Caller | undefined> {
-    if (token.startsWith(prefix)) {
-      const res = await send(
-        new Request(new URL("/api/tokens/introspect", options.issuer), {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token, app: options.app }),
-        }),
-      );
-      if (!res.ok) throw new Error(`identity: introspection answered ${res.status}`);
-      return ((await res.json()) as { caller: Caller | null }).caller ?? undefined;
-    }
+    if (token.startsWith(prefix)) return introspect(token);
     const res = await send(new Request(new URL("/me", options.issuer), { headers: { authorization: `Bearer ${token}` } }));
-    if (res.status === 401) return undefined;
+    if (res.status === 401 || res.status === 403) return introspect(token);
     if (!res.ok) throw new Error(`identity: userinfo answered ${res.status}`);
     const info = (await res.json()) as { sub: string; email?: string; roles?: Record<string, string[]> };
     return { id: info.sub, origin: "person", email: info.email, roles: info.roles?.[options.app] ?? [], scopes: [] };

@@ -22,7 +22,7 @@
   "identity": {
     "stable": ["ClientConfig", "Identity", "IdentityConfig", "IdentityOptions", "Texts", "createIdentity", "defaultTexts", "defineIdentity", "identityConfigFrom", "serveIdentity"],
     "adapter": [],
-    "experimental": ["App", "AppView", "Apps", "People", "Person", "Status", "TokenInfo", "Tokens", "allowed", "fill", "identityApi", "identityApps", "identityPeople", "identityTokens", "normalizeEmail", "people", "registeredApps", "textsOf"]
+    "experimental": ["Agent", "Agents", "App", "AppView", "Apps", "McpConfig", "People", "Person", "Status", "TokenInfo", "Tokens", "agents", "allowed", "fill", "identityAgents", "identityApi", "identityApps", "identityPeople", "identityTokens", "normalizeEmail", "people", "registeredApps", "textsOf"]
   },
   "kubernetes": {
     "stable": ["KubernetesTarget", "asList", "createPorts", "kubernetesManifests"],

@@ -1,6 +1,6 @@
 {
   "name": "@forecode/kubernetes",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "description": "Runs a forecode service on Kubernetes: PostgreSQL, NATS, SMTP and the manifests from one small file",
   "keywords": [
     "forecode",

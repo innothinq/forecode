@@ -17,7 +17,7 @@ export interface IdentityConfig {
    * Per app: its roles, sent as the claim `roles: { <app>: [...] }`, and the scopes a personal token
    * for it may carry (`translate`, `read` …).
    */
-  apps?: Record<string, { roles: string[]; scopes?: string[] }>;
+  apps?: Record<string, { roles: string[]; scopes?: string[]; mcp?: McpConfig }>;
   /** Personal tokens start with it: `<prefix>_…` (default `fc`). */
   tokenPrefix?: string;
   admission: {
@@ -43,6 +43,16 @@ export interface IdentityConfig {
   production?: boolean;
 }
 
+/** An app's MCP address that AI agents connect to by OAuth: with the link alone, a sign-in and a consent. */
+export interface McpConfig {
+  /** As the app's `/.well-known/oauth-protected-resource` names it: `https://app.example.com/mcp`. */
+  url: string;
+  /** What each scope allows, in the words of the consent page; the scope's name otherwise. */
+  scopes?: Record<string, string>;
+  /** How long a person's consent lasts (default 90). */
+  days?: number;
+}
+
 export interface ClientConfig {
   id: string;
   redirectUris: string[];
@@ -65,11 +75,17 @@ export interface Texts {
   unexpected: string;
   mailSubject: string;
   mailText: string;
+  agentTitle: string;
+  agentText: string;
+  agentReturn: string;
+  agentNone: string;
+  agentAllow: string;
+  agentCancel: string;
   requestSubject: string;
   requestText: string;
 }
 
-/** `{name}`, `{link}`, `{minutes}`, `{email}` are filled in. */
+/** `{name}`, `{link}`, `{minutes}`, `{email}`, `{agent}`, `{host}`, `{days}` are filled in. */
 export const defaultTexts: Record<Language, Texts> = {
   en: {
     signIn: "Sign in to {name}",
@@ -85,6 +101,12 @@ export const defaultTexts: Record<Language, Texts> = {
     unexpected: "An unexpected error occurred.",
     mailSubject: "{name}: your sign-in link",
     mailText: "Open this link to sign in to {name} (valid for {minutes} minutes, once):\n\n{link}\n\nIf this was not you, you can delete this email.\n",
+    agentTitle: "Connect {agent} to {name}?",
+    agentText: "{agent} would act as you ({email}) for {days} days. You can end this at any time.",
+    agentReturn: "You return to {host}. Continue only if you started this yourself and know this address.",
+    agentNone: "Choose at least one.",
+    agentAllow: "Allow",
+    agentCancel: "Cancel",
     requestSubject: "{name}: request from {email}",
     requestText: "{email} would like to sign in to {name} and is not admitted yet.\n",
   },
@@ -102,6 +124,12 @@ export const defaultTexts: Record<Language, Texts> = {
     unexpected: "Ein unerwarteter Fehler ist aufgetreten.",
     mailSubject: "{name}: Dein Anmeldelink",
     mailText: "Zum Anmelden bei {name} diesen Link öffnen (gilt {minutes} Minuten, nur einmal):\n\n{link}\n\nWenn du das nicht warst, kannst du diese E-Mail löschen.\n",
+    agentTitle: "{agent} mit {name} verbinden?",
+    agentText: "{agent} handelt dann {days} Tage lang als du ({email}). Du kannst das jederzeit beenden.",
+    agentReturn: "Danach geht es zurück zu {host}. Fahre nur fort, wenn du das selbst begonnen hast und diese Adresse kennst.",
+    agentNone: "Bitte mindestens eines wählen.",
+    agentAllow: "Erlauben",
+    agentCancel: "Abbrechen",
     requestSubject: "{name}: Anfrage von {email}",
     requestText: "{email} möchte sich bei {name} anmelden und ist noch nicht zugelassen.\n",
   },
@@ -118,6 +146,9 @@ export function defineIdentity(config: IdentityConfig): IdentityConfig {
     ids.add(client.id);
     if (client.redirectUris.length === 0) throw new Error(`client "${client.id}": at least one redirect URI`);
   }
+  const addresses = Object.values(config.apps ?? {}).flatMap((app) => (app.mcp ? [app.mcp.url] : []));
+  if (new Set(addresses).size < addresses.length) throw new Error("two apps with the same MCP address");
+  for (const [id, app] of Object.entries(config.apps ?? {})) if (app.mcp && !app.scopes?.length) throw new Error(`app "${id}": an MCP address needs scopes`);
   if (config.admission.admins.length === 0) throw new Error("at least one admin");
   return { ...config, issuer: url.origin };
 }

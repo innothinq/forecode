@@ -84,12 +84,12 @@ export function identityApi(config: IdentityConfig, people: People, tokens: Toke
         handle: (input, { actor }) => tokens.create(actor!, input),
       }),
       mine: fn({
-        description: "The caller's personal tokens, without their secrets.",
+        description: "The caller's personal tokens, without their secrets, and the agents connected by OAuth (`agent`).",
         input: z.object({}),
         handle: (_, { actor }) => tokens.mine(actor!),
       }),
       revoke: fn({
-        description: "Revokes a personal token at once.",
+        description: "Revokes a personal token, or ends the connection of an agent, at once.",
         input: z.object({ id: z.string() }),
         handle: async ({ id }, { actor }) => {
           const person = await people.byId(actor!.id);
@@ -97,7 +97,7 @@ export function identityApi(config: IdentityConfig, people: People, tokens: Toke
         },
       }),
       introspect: fn({
-        description: "For apps: the caller a personal token stands for in an app, or null.",
+        description: "For apps: the caller a personal token, or the access token of a connected agent, stands for in an app, or null.",
         input: z.object({ token: z.string(), app: z.string() }),
         public: true,
         handle: async ({ token, app }) => ({ caller: (await tokens.introspect(token, app)) ?? null }),
