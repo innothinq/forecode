@@ -28,8 +28,8 @@ Give it a name and a description, and the rest follows from it:
 - **You do not wait.** Tests run in milliseconds and need no Docker, builds use native compilers, and a new version is rolled
   out in seconds without downtime.
 - **Where it runs is not in your code.** An adapter connects it to its surroundings: memory for tests, your laptop,
-  a Kubernetes cluster. One short file says what the service needs. On AWS the same code uses native services such as
-  DynamoDB, without a change *(closed alpha, stay tuned)*.
+  a Kubernetes cluster. One short file says what the service needs. Coming soon: AWS, where the same code will use native
+  services such as DynamoDB, without a change.
 - **It stays up to date.** When Next.js fixes a vulnerability, your next deployment has the fix. You do not touch `package.json`.
 
 ```sh
@@ -248,7 +248,8 @@ over one MCP connection.
 
 | | |
 | --- | --- |
-| **Find out** | goals, ideas ranked by evidence, interviews and other user research, journey maps |
+| **Aim** | a goal you can measure, and the metrics that lead to it, seen as a tree |
+| **Find out** | ideas ranked by impact, confidence and ease; interviews and tests, whose results raise or lower that confidence |
 | **Decide** | requirements with acceptance criteria, event storming, decision records |
 | **Design and build** | every screen in every state, before and after a change, beside the rule that changed; a person approves |
 | **Test** | each test names the criterion it proves, so you see what is not covered yet |
@@ -256,7 +257,11 @@ over one MCP connection.
 | **Host and operate** | address, certificate, database, mail, logs and metrics, and fixes for vulnerable packages |
 | **Connect** | sign-in and who may do what, an event bus for your services, calls between them without copied tokens |
 
-One thread runs through all of it: from a release you get back to the requirement, and from there to the interview it came from.
+**Evidence decides, not the loudest voice.** An idea starts with little confidence and earns more with every interview, test
+and launch. After a release you look at the metric it was meant to move: did it? Then the next idea builds on what you learned.
+
+One thread runs through all of it: from a release you get back to the requirement, the interview it came from, and the goal
+it serves.
 
 **A vault for personal data.** An event log never forgets, but a person may ask to be forgotten. On forecode.dev, names and
 addresses can live in a privacy vault, and events only point to them. Erase the entry, and the history still says what
